@@ -6,7 +6,7 @@ Tout le monde ayant le lien peut consulter **et modifier**, sans compte.
 
 ## Mise en route
 1. **Base de données** : dans Supabase, ouvrir *SQL Editor*, coller le contenu de `supabase.sql`, cliquer *Run*.
-2. **Clé** : dans `index.html`, remplacer `A_REMPLIR_cle_anon_publique` par la clé *anon / publishable* (Supabase > Project Settings > API). Cette clé est faite pour être publique ; ne jamais mettre la clé `service_role`.
+2. **Clé** : déjà configurée dans `index.html` (projet aiabaqbaqcurogvfndxy, clé publishable).
 3. **Mise en ligne** : GitHub > Settings > Pages > *Deploy from a branch* > `main` / `/ (root)`. Le site est ensuite à l'adresse `https://<utilisateur>.github.io/copa-verde/`.
 
 ## Pages
