@@ -148,6 +148,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .form{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}
 .form label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .est{font:700 20px "Barlow Condensed"}
+.lock{position:fixed;inset:0;z-index:100;background:var(--deep);color:var(--chalk);display:grid;place-items:center;padding:24px}
+.lock[hidden]{display:none}
+.lock form{display:grid;gap:14px;width:min(320px,100%);text-align:center}
+.lock h1{font-size:44px;font-weight:800}
+.lock input{font:800 34px "Barlow Condensed";text-align:center;letter-spacing:.3em;background:#0a4d2a;color:#fff;border:2px solid rgba(255,255,255,.25)}
+.lock .bad{color:#ff8a7f;min-height:22px;margin:0}
+body.locked main,body.locked .top{visibility:hidden}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink)}
@@ -164,6 +171,18 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="sync" id="sync"><i></i>Connexion…</div>
 </div>
 <main id="view"></main>
+<div class="lock" id="lock" hidden><form id="lockF"><h1>Copa Verde</h1><p style="margin:0;opacity:.8">Code d’accès organisateurs</p><input id="lockI" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Code d’accès" required><p class="bad" id="lockE" role="alert"></p><button class="btn yel" style="min-height:52px;font-size:18px">Entrer</button></form></div>
+<script>
+{const H='21246f0a5140da430a9e6e11ef242de11e0e293c9cb0e37588473ba0278476c3',KEY='cv-auth',DAY=24*3600e3;
+ const get=()=>{try{return Number(localStorage.getItem(KEY)||sessionStorage.getItem(KEY)||0)}catch(e){return 0}};
+ const put=v=>{try{localStorage.setItem(KEY,v)}catch(e){try{sessionStorage.setItem(KEY,v)}catch(e2){}}};
+ const lock=document.getElementById('lock');
+ if(get()>Date.now()){put(Date.now()+DAY)}else{document.body.classList.add('locked');lock.hidden=false;setTimeout(()=>document.getElementById('lockI').focus(),50)}
+ async function hash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cv:'+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+ document.getElementById('lockF').addEventListener('submit',async e=>{e.preventDefault();const i=document.getElementById('lockI');
+  if(await hash(i.value.trim())===H){put(Date.now()+DAY);lock.hidden=true;document.body.classList.remove('locked')}
+  else{document.getElementById('lockE').textContent='Code incorrect';i.value='';i.focus()}});}
+</script>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Annuler</button><button class="btn warn" id="dlgOk">Confirmer</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
