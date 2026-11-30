@@ -155,6 +155,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lock input{font:800 34px "Barlow Condensed";text-align:center;letter-spacing:.3em;background:#0a4d2a;color:#fff;border:2px solid rgba(255,255,255,.25)}
 .lock .bad{color:#ff8a7f;min-height:22px;margin:0}
 body.locked main,body.locked .top{visibility:hidden}
+.imp{max-width:min(560px,94vw);width:100%}
+.imp textarea{width:100%;min-height:140px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.4 Barlow,sans-serif;color:inherit;resize:vertical}
+.imp .form{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.drop{display:grid;place-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer;min-height:80px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--card)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink)}
@@ -184,6 +190,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   else{document.getElementById('lockE').textContent='Code incorrect';i.value='';i.focus()}});}
 </script>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="imp" class="imp"><h3 style="margin-bottom:10px">Importer une inscription</h3>
+<div id="impA"><label class="drop" id="impDrop"><input type="file" id="impFile" accept="image/*"><b>Choisir une capture d’écran</b><span class="small muted">du message d’inscription (WhatsApp…)</span></label>
+<p class="small muted" style="margin:10px 0 6px">ou collez le texte du message :</p><textarea id="impTxt" placeholder="Equipo: …&#10;Capitán: …&#10;1. …"></textarea>
+<p class="small" id="impSt" role="status" style="min-height:20px;margin:6px 0"></p>
+<div class="row" style="justify-content:flex-end"><button class="btn" data-imp="close">Annuler</button><button class="btn pri" data-imp="parse">Analyser</button></div></div>
+<div id="impB" hidden><div class="form"><label>Équipe<input type="text" id="iName"></label><label>Capitaine<input type="text" id="iCap"></label><label>WhatsApp / tél.<input type="text" id="iTel" inputmode="tel"></label><label>Moyen de paiement prévu<select id="iPay"><option value="">—</option><option value="cash">Cash</option><option value="virement">Virement</option></select></label></div>
+<label style="display:grid;gap:4px;font-size:14px;font-weight:600;margin-top:12px">Joueurs (un par ligne)<textarea id="iPl"></textarea></label>
+<p class="small muted" id="iInfo" style="margin:6px 0"></p>
+<div class="row" style="justify-content:flex-end"><button class="btn" data-imp="back">Retour</button><button class="btn pri" data-imp="save">Enregistrer l’équipe</button></div></div></dialog>
 <dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Annuler</button><button class="btn warn" id="dlgOk">Confirmer</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
@@ -384,11 +399,11 @@ function renderIns(v){
   +'<td><select data-pm="'+esc(p.id)+'" aria-label="Moyen de paiement"><option value="">Paiement ?</option><option value="cash"'+(p.pay==='cash'?' selected':'')+'>Cash</option><option value="virement"'+(p.pay==='virement'?' selected':'')+'>Virement</option></select></td>'
   +'<td><select data-pd="'+esc(p.id)+'" aria-label="Régime"><option value="">Régime ?</option>'+['viande','poisson','vegan'].map(d=>'<option value="'+d+'"'+(p.diet===d?' selected':'')+'>'+d[0].toUpperCase()+d.slice(1)+'</option>').join('')+'</select></td><td><button class="x" data-px="'+esc(p.id)+'" aria-label="Supprimer">×</button></td></tr>'};
  const card=(t,ps)=>'<section class="panel team" style="--c:'+esc(t?tcolor(t):'#999')+'">'+(t?'<div class="th"><input type="text" id="tn-'+esc(t.id)+'" data-tn="'+esc(t.id)+'" value="'+esc(t.name)+'" aria-label="Nom de l’équipe" style="font-weight:700"><select data-tg="'+esc(t.id)+'" aria-label="Poule"><option value="">Poule</option>'+groups.map(g=>'<option'+(t.group===g?' selected':'')+'>'+g+'</option>').join('')+'</select><button class="x" data-tx="'+esc(t.id)+'" aria-label="Supprimer l’équipe">×</button></div>':'<h3 style="margin-bottom:8px">Sans équipe</h3>')
-  +'<p class="small muted" style="margin:0 0 6px">'+(t&&t.cap&&players.find(x=>x.id===t.cap)?'Capitaine : '+esc(players.find(x=>x.id===t.cap).name)+' · ':'Touchez ★ pour désigner le capitaine · ')+ps.length+' joueur(s) · '+ps.filter(p=>p.paid).length+' payé(s)</p>'
+  +'<p class="small muted" style="margin:0 0 6px">'+(t&&t.tel?'WhatsApp : '+esc(t.tel)+' · ':'')+(t&&t.cap&&players.find(x=>x.id===t.cap)?'Capitaine : '+esc(players.find(x=>x.id===t.cap).name)+' · ':'Touchez ★ pour désigner le capitaine · ')+ps.length+' joueur(s) · '+ps.filter(p=>p.paid).length+' payé(s)</p>'
   +(ps.length?'<table class="pt"><thead><tr><th>Capitaine</th><th>Nom</th><th>Payé</th><th>Moyen</th><th>Régime</th><th></th></tr></thead><tbody>'+ps.map(row).join('')+'</tbody></table>':'')
   +(t?'<form class="addp" data-add="'+esc(t.id)+'"><input type="text" id="np-'+esc(t.id)+'" placeholder="Ajouter un joueur" aria-label="Nom du nouveau joueur"><button class="btn pri">Ajouter</button></form>':'')+'</section>';
  const orphans=P.filter(p=>!team(p.team));
- v.innerHTML='<div class="head"><div><h2>Inscriptions</h2><p>'+teams.length+' équipes · tout est enregistré dès que vous quittez un champ.</p></div><div class="row"><button class="btn pri" id="addT">+ Équipe</button></div></div>'
+ v.innerHTML='<div class="head"><div><h2>Inscriptions</h2><p>'+teams.length+' équipes · tout est enregistré dès que vous quittez un champ.</p></div><div class="row"><button class="btn" id="addT">+ Équipe</button><button class="btn pri" id="impOpen">Importer une inscription</button></div></div>'
  +'<div class="tiles">'+tiles.map(([b,s])=>'<div class="tile"><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('')+'</div>'
  +'<div class="row" style="margin-bottom:16px"><input type="search" id="insQ" placeholder="Rechercher un joueur ou une équipe" value="'+esc(ui.q)+'" style="flex:1 1 240px"><label class="row" style="gap:8px"><input type="checkbox" id="insU"'+(ui.unpaid?' checked':'')+'> Non payés seulement</label></div>'
  +(teams.length?'<div class="grid wide">'+teams.filter(t=>!q||t.name.toLowerCase().includes(q)||P.some(p=>p.team===t.id)).map(t=>card(t,P.filter(p=>p.team===t.id))).join('')+(orphans.length?card(null,orphans):'')+'</div>':'<div class="empty">Aucune équipe. Ajoutez-en ici ou créez-les d’un coup dans Réglages.</div>')}
@@ -449,6 +464,7 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
  if(d.px){const p=players.find(x=>x.id===d.px);if(await ask('Supprimer '+(p&&p.name||'ce joueur')+' ?','Supprimer')){const t=p&&team(p.team);if(t&&t.cap===p.id)write('teams/'+t.id,'update',{cap:''});write('players/'+d.px,'del')}return}
  if(d.tx){const t=team(d.tx),ps=players.filter(p=>p.team===d.tx);if(await ask('Supprimer l’équipe '+(t&&t.name)+(ps.length?' et ses '+ps.length+' joueur(s)':'')+' ?','Supprimer')){for(const p of ps)await write('players/'+p.id,'del');write('teams/'+d.tx,'del')}return}
  const id=b.id;
+ if(id==='impOpen'){openImp();return}
  if(id==='addT'){const k=teams.length+1;write('teams/t'+Date.now().toString(36),'set',{name:'Équipe '+k,group:'',o:k})}
  if(id==='koEdit'){ui.edit=!ui.edit;render(true)}
  if(id==='koGen'||id==='genK')genKO();
@@ -471,6 +487,58 @@ v.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pd)return write('players/'+d.pd,'update',{diet:t.value});
  if(t.id==='insU'){ui.unpaid=t.checked;render(true)}});
 v.addEventListener('input',e=>{if(e.target.id==='insQ'){ui.q=e.target.value;render(true)}});
+/* ---------- import d'inscription (texte ou capture) ---------- */
+const imp=$('#imp');
+function openImp(){$('#impA').hidden=false;$('#impB').hidden=true;$('#impTxt').value='';$('#impFile').value='';$('#impSt').textContent='';try{imp.showModal()}catch(e){imp.setAttribute('open','')}}
+const clean=t=>t.replace(/\b\d{1,2}[:.]\d{2}\s*(a\.?\s?m\.?|p\.?\s?m\.?)?\s*$/i,'').replace(/[|_*~“”"]/g,'').replace(/\s+/g,' ').trim();
+function parseIns(txt){const L=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const r={name:'',cap:'',tel:'',pay:'',pl:[]};let inPl=false;
+ for(const raw of L){const l=clean(raw);if(!l)continue;let m;
+  if(m=l.match(/^(equipo|[ée]quipe|team|nombre del equipo)\s*[:;.\-]\s*(.+)$/i)){r.name=m[2];inPl=false;continue}
+  if(m=l.match(/^(capit[aá]n|capitaine|captain|delegado)\s*[:;.\-]\s*(.+)$/i)){r.cap=m[2];inPl=false;continue}
+  if(m=l.match(/^(whats\s*app|wa|t[ée]l[ée]?(phone|fono)?|celular|n[uú]mero)\s*[:;.\-]?\s*([+\d][\d\s.\-()]{6,})/i)){r.tel=m[3].replace(/[^\d+]/g,'');continue}
+  if(/^(jugadores|joueurs|players|integrantes)\b/i.test(l)){inPl=true;continue}
+  if(/^(pago|paiement|payment)\b/i.test(l)||/efectivo|transfer|nequi|daviplata|virement|esp[eè]ces/i.test(l)){if(/efectivo|cash|esp[eè]ces|liquide/i.test(l))r.pay='cash';else if(/transfer|nequi|daviplata|virement|bancolombia|consignaci/i.test(l))r.pay='virement';inPl=false;continue}
+  if(/^(tenemos|aceptamos|inscripci|hola|deseo)/i.test(l)){inPl=false;continue}
+  if(m=l.match(/^\(?(\d{1,2})\s*[.)\-:,]?\s+([A-Za-zÀ-ÿÑñ'].{1,60})$/)){if(inPl||Number(m[1])<=12){r.pl.push(clean(m[2]));inPl=true}continue}
+  if(inPl&&/^[A-Za-zÀ-ÿÑñ' .\-]{3,50}$/.test(l)&&l.split(' ').length<=5)r.pl.push(l)}
+ r.pl=[...new Set(r.pl.map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>1))];
+ if(r.cap&&!r.pl.some(x=>x.toLowerCase()===r.cap.toLowerCase()))r.pl.unshift(r.cap);
+ return r}
+function showParsed(r){$('#iName').value=r.name;$('#iCap').value=r.cap;$('#iTel').value=r.tel;$('#iPay').value=r.pay;$('#iPl').value=r.pl.join('\n');
+ const ex=teams.find(t=>norm(t.name)===norm(r.name));
+ $('#iInfo').textContent=r.pl.length+' joueur(s) détecté(s). Vérifiez et corrigez si besoin ; le paiement (payé ou non) et le régime se remplissent ensuite à la main.'+(ex?' ⚠ Une équipe « '+ex.name+' » existe déjà : les nouveaux joueurs y seront ajoutés.':'');
+ $('#impA').hidden=true;$('#impB').hidden=false}
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+let tessP=null;
+const loadTess=()=>tessP||(tessP=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessP=null;ko(new Error('chargement'))};document.head.appendChild(sc)}));
+async function prep(file){const img=await createImageBitmap(file);const k=Math.min(2,2400/Math.max(img.width,img.height))||1;const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
+ const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;let sum=0;
+ for(let i=0;i<a.length;i+=4){const g=.3*a[i]+.59*a[i+1]+.11*a[i+2];a[i]=a[i+1]=a[i+2]=g;sum+=g}
+ const dark=sum/(a.length/4)<128;for(let i=0;i<a.length;i+=4){let g=a[i];if(dark)g=255-g;g=g<150?0:255;a[i]=a[i+1]=a[i+2]=g}
+ x.putImageData(d,0,0);return c}
+async function ocr(file){const st=$('#impSt');st.textContent='Chargement de la lecture d’image…';
+ try{const T=await loadTess();st.textContent='Lecture de la capture… (10 à 30 s)';const c=await prep(file);
+  const res=await T.recognize(c,'spa+fra',{logger:m=>{if(m.status==='recognizing text')st.textContent='Lecture… '+Math.round(m.progress*100)+' %'}});
+  $('#impTxt').value=res.data.text;st.textContent='Texte lu. Vérifiez-le si besoin, puis « Analyser ».';parseAndShow()}
+ catch(e){st.textContent='Impossible de lire l’image ('+(e.message||e)+'). Collez plutôt le texte du message.'}}
+function parseAndShow(){const t=$('#impTxt').value;if(!t.trim()){$('#impSt').textContent='Choisissez une capture ou collez le texte.';return}
+ const r=parseIns(t);if(!r.name&&!r.pl.length){$('#impSt').textContent='Rien de reconnu. Vérifiez le texte (il faut au moins « Equipo: … » ou une liste numérotée).';return}showParsed(r)}
+async function saveImp(){const name=$('#iName').value.trim(),cap=$('#iCap').value.trim(),tel=$('#iTel').value.trim(),pay=$('#iPay').value;
+ const pl=[...new Set($('#iPl').value.split('\n').map(x=>x.trim()).filter(Boolean))];
+ if(!name&&!cap){toast('Indiquez au moins le nom de l’équipe ou du capitaine');return}
+ const b=imp.querySelector('[data-imp=save]');b.disabled=true;
+ try{let t=teams.find(x=>norm(x.name)===norm(name||'Équipe de '+cap));const tid=t?t.id:'t'+Date.now().toString(36);
+  const have=new Set(players.filter(p=>p.team===tid).map(p=>norm(p.name)));let capId=t&&t.cap||'',n=0;
+  for(const nm of pl){const ex=players.find(p=>p.team===tid&&norm(p.name)===norm(nm));if(ex){if(norm(nm)===norm(cap))capId=ex.id;continue}
+   if(have.has(norm(nm)))continue;have.add(norm(nm));const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+   await write('players/'+pid,'set',{name:nm,team:tid,paid:false,pay,diet:'',o:Date.now()+n});n++;if(norm(nm)===norm(cap))capId=pid}
+  const data={name:name||'Équipe de '+cap,...(tel?{tel}:{}),...(capId?{cap:capId}:{})};
+  if(t)await write('teams/'+tid,'update',data);else await write('teams/'+tid,'set',{group:'',o:teams.length+1,...data});
+  imp.close();toast((t?'Équipe mise à jour : ':'Équipe ajoutée : ')+data.name+' ('+n+' joueur(s) ajouté(s))')}
+ finally{b.disabled=false}}
+imp.addEventListener('click',e=>{const b=e.target.closest('[data-imp]');if(!b)return;const a=b.dataset.imp;
+ if(a==='close')imp.close();if(a==='parse')parseAndShow();if(a==='back'){$('#impA').hidden=false;$('#impB').hidden=true}if(a==='save')saveImp()});
+$('#impFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)ocr(f)});
 v.addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=f.dataset.add,inp=f.querySelector('input'),name=inp.value.trim();if(!name)return;
  write('players/p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),'set',{name,team:id,paid:false,pay:'',diet:'',o:Date.now()});inp.value='';inp.focus()});
 
