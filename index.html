@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copa Verde</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: matchday energy, clear as a stadium scoreboard, quick to tap with cold fingers.
+   IDEA: the tournament's control room: chalk-lined pitches, a scoreboard, a programme sheet.
+   PICTURE: three live pitches with moving players, scores and clocks, filling the first screen.
+   COLOUR and TYPE: pitch green dominant, chalk white support, yellow-card accent, red for live; Barlow Condensed scoreboard numerals + Barlow.
+   LAYOUT: top bar with tabs; each view is one tool; stacked single column under 600px, big thumbs-first controls on phone. */
+:root{color-scheme:light dark;
+--bg:light-dark(#edf1ea,#06150d);--panel:light-dark(#ffffff,#0e2618);--line:light-dark(#d5ddd2,#1f3d2b);
+--ink:light-dark(#0b2416,#e9f2ea);--mute:light-dark(#5a6e60,#93ab9a);
+--green:#0b6b39;--deep:#053a1e;--grass:#138a4a;--chalk:#f6f8f1;--card:#ffd23f;--live:#ff4b3a;--soft:light-dark(#e3eade,#13301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px);font-weight:800}h3{font-size:22px;font-weight:700}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--card);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--deep);color:var(--chalk);display:flex;align-items:center;gap:16px;padding:8px max(3vw,12px);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Barlow Condensed";font-weight:800;font-size:24px;white-space:nowrap}
+.brand small{font:500 14px Barlow;opacity:.75}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+.tabs a{flex:none;color:var(--chalk);text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600;opacity:.8;min-height:44px;display:flex;align-items:center}
+.tabs a[aria-current]{background:var(--grass);opacity:1}
+.sync{font-size:13px;opacity:.8;white-space:nowrap}.sync i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#999;margin-right:6px}
+.sync.ok i{background:#4ade80}.sync.err i{background:var(--live)}
+main{padding:clamp(16px,3vw,32px) max(3vw,12px) 64px;max-width:1400px;margin:0 auto}
+.head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.head p{margin:4px 0 0;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--soft);font-weight:600}
+.btn.pri{background:var(--green);color:#fff}.btn.warn{background:var(--live);color:#fff}.btn.yel{background:var(--card);color:#1a1a00}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--mute)}.small{font-size:14px}
+input[type=text],input[type=number],input[type=time],input[type=date],input[type=search],select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--green)}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--soft)}
+.pill.live{background:var(--live);color:#fff}.pill.pause{background:var(--card);color:#222}.pill.done{background:var(--green);color:#fff}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);vertical-align:-1px;margin-right:6px;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.empty{padding:28px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:16px}
+/* LIVE */
+.livewrap{background:var(--deep);color:var(--chalk);border-radius:22px;padding:clamp(14px,2vw,24px);margin:-8px 0 0}
+.livehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.livehead h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.livehead .now{font-family:"Barlow Condensed";font-size:clamp(30px,4vw,44px);font-weight:700;font-variant-numeric:tabular-nums}
+.prog{height:8px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px;width:min(320px,70vw)}.prog b{display:block;height:100%;background:var(--card)}
+.pitches{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.board{background:#0a4d2a;border-radius:18px;padding:14px;position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 24px rgba(0,0,0,.3)}
+.board header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.board header b{font-family:"Barlow Condensed";font-size:22px;letter-spacing:.02em}
+.sb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:10px 0 4px}
+.sb .tm{font-weight:700;font-size:18px;line-height:1.15;overflow-wrap:anywhere}.sb .tm.a{text-align:right}
+.sb .sc{font-family:"Barlow Condensed";font-weight:800;font-size:clamp(44px,5vw,64px);font-variant-numeric:tabular-nums;background:#04220f;border-radius:12px;padding:0 14px;line-height:1.1;white-space:nowrap}
+.clockl{text-align:center;font-family:"Barlow Condensed";font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--card)}
+.clockl.over{color:var(--live);animation:blink 1s steps(2) infinite}
+.meta{text-align:center;font-size:13px;opacity:.75;min-height:20px}
+.field{position:relative;aspect-ratio:100/62;margin-top:10px;border-radius:10px;overflow:hidden;background:repeating-linear-gradient(90deg,#1a9a52 0 10%,#168a49 10% 20%)}
+.field svg{position:absolute;inset:0;width:100%;height:100%}
+.pl{position:absolute;width:6%;aspect-ratio:1;border-radius:50%;background:var(--c);border:2px solid #fff;transform:translate(-50%,-50%);box-shadow:0 3px 4px rgba(0,0,0,.35)}
+.ball{position:absolute;width:3%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #222,0 2px 3px rgba(0,0,0,.4);left:50%;top:50%;transform:translate(-50%,-50%)}
+.on .pl,.pz .pl{animation:run var(--d) ease-in-out var(--dl) infinite alternate}
+.on .ball,.pz .ball{animation:ball 9s ease-in-out infinite}
+.pz .pl,.pz .ball{animation-play-state:paused}
+@keyframes run{0%{translate:0 0}33%{translate:var(--dx) calc(var(--dy)*-.7)}66%{translate:calc(var(--dx)*-.6) var(--dy)}100%{translate:calc(var(--dx)*.5) calc(var(--dy)*.4)}}
+@keyframes ball{0%{left:50%;top:50%}12%{left:36%;top:30%}25%{left:62%;top:42%}37%{left:78%;top:28%}50%{left:88%;top:52%}62%{left:58%;top:70%}75%{left:30%;top:62%}87%{left:14%;top:44%}100%{left:50%;top:50%}}
+@keyframes blink{50%{opacity:.45}}
+.idle .field{filter:saturate(.5) brightness(.8)}
+.goal::after{content:"BUT !";position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(56px,7vw,96px) "Barlow Condensed";color:var(--card);background:rgba(4,34,15,.72);animation:goal 2.6s forwards;pointer-events:none}
+@keyframes goal{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.08)}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.board footer{margin-top:10px;font-size:14px;opacity:.85;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lower{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-top:16px}
+.lower section{background:rgba(255,255,255,.06);border-radius:16px;padding:14px}
+.lower h3{margin-bottom:8px}
+.li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:15px;align-items:center}
+.li:last-child{border:0}.li .t{font-family:"Barlow Condensed";font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.mini div{font-size:14px}.mini b{font-family:"Barlow Condensed";font-size:18px;display:block}
+.mini p{margin:2px 0;display:flex;justify-content:space-between;gap:6px}.mini p span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* REMOTE */
+.ctl{background:var(--deep);color:var(--chalk);border-radius:20px;padding:16px;margin-bottom:18px}
+.ctl .lbl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;opacity:.9}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.side{background:#0a4d2a;border-radius:16px;padding:12px;text-align:center}
+.side .nm{font-weight:700;font-size:18px;min-height:46px;display:flex;align-items:center;justify-content:center;line-height:1.15;overflow-wrap:anywhere}
+.side .big{font:800 72px/1 "Barlow Condensed";font-variant-numeric:tabular-nums;margin:6px 0}
+.side .pm{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.side .pm button{min-height:64px;border:0;border-radius:14px;font:800 34px "Barlow Condensed";background:rgba(255,255,255,.14);color:#fff}
+.side .pm button.plus{background:var(--card);color:#1a1a00}
+.bigclock{text-align:center;font:800 56px/1 "Barlow Condensed";font-variant-numeric:tabular-nums;color:var(--card)}
+.bigclock.over{color:var(--live)}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
+.acts .btn{min-height:56px;font-size:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:transparent;border-radius:99px;padding:8px 16px;min-height:44px;font-weight:600}
+.ctl .chip{border-color:rgba(255,255,255,.3);color:#fff}
+.chip[aria-pressed=true]{background:var(--card);border-color:var(--card);color:#1a1a00}
+.ctl .btn:not(.pri):not(.warn):not(.yel){background:rgba(255,255,255,.14);color:#fff}
+.grid.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr))}
+.ctl select{background:#0a4d2a;color:#fff;border-color:rgba(255,255,255,.25)}
+.mlist{display:grid;gap:8px}
+.mi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:60px;width:100%}
+.mi[aria-current=true]{border:2px solid var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}
+.mi .t{font:700 20px "Barlow Condensed";font-variant-numeric:tabular-nums;text-align:center;line-height:1}
+.mi .t small{display:block;font:500 12px Barlow;color:var(--mute)}
+.mi .w{font-weight:600;line-height:1.25}.mi .w small{display:block;color:var(--mute);font-weight:500}
+.sc2{font:800 22px "Barlow Condensed";font-variant-numeric:tabular-nums;white-space:nowrap}
+/* GROUPS / BRACKET */
+.q td:first-child{box-shadow:inset 4px 0 0 var(--green)}
+.bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr);gap:20px;overflow-x:auto;padding-bottom:8px}
+.round{display:grid;grid-template-rows:auto 1fr;gap:12px}.round>h3{text-align:center}.rm{display:flex;flex-direction:column;justify-content:space-around;gap:14px}
+.bm{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bm .hd{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);padding:6px 12px;background:var(--soft)}
+.bm .r{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;align-items:center}
+.bm .r+.r{border-top:1px solid var(--line)}
+.bm .r.win{font-weight:700;background:color-mix(in srgb,var(--green) 14%,transparent)}
+.bm .r .s{font:800 20px "Barlow Condensed";font-variant-numeric:tabular-nums}
+.bm.final{border:2px solid var(--card)}
+.bm select{min-height:36px;padding:4px 6px}
+/* INSCRIPTIONS */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tile b{display:block;font:800 34px/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+.tile span{font-size:14px;color:var(--mute)}
+.team{border-top:6px solid var(--c)}
+.team .th{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:8px;align-items:center;margin-bottom:10px}
+.team td input[type=text]{min-height:40px}
+.team select{min-height:40px;padding:6px}
+.ph{display:none}
+.star{border:0;background:transparent;width:40px;height:40px;border-radius:10px;font-size:22px;color:var(--line)}.star[aria-pressed=true]{color:#e0a800;background:color-mix(in srgb,var(--card) 25%,transparent)}
+.x{border:0;background:transparent;width:40px;height:40px;border-radius:10px;font-size:20px;color:var(--mute)}
+.x:hover{background:var(--soft);color:var(--live)}
+.addp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.form{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}
+.form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.est{font:700 20px "Barlow Condensed"}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+@media(max-width:600px){.top{gap:6px}.brand small{display:none}.sync{order:2}.tabs{order:3;flex-basis:100%}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+ .team .th{grid-template-columns:minmax(0,1fr) 80px auto}.ph{display:inline}.pt thead{display:none}.pt tr{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}.pt td{padding:0;border:0}.pt td:nth-child(2){grid-column:2/4}.pt td:nth-child(3){grid-column:1/2;grid-row:2}.pt td:nth-child(3) label{flex-direction:column;gap:0}.pt td:nth-child(3) .ph{font-size:11px}.pt td:nth-child(4){grid-row:2;grid-column:2}.pt td:nth-child(5){grid-row:2;grid-column:3/5}.pt td:nth-child(6){grid-row:1;grid-column:4}.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tile{padding:8px}.tile b{font-size:24px}.tile span{font-size:12px;line-height:1.2;display:block}.side .big{font-size:60px}}
+@media(prefers-reduced-motion:reduce){.pl,.ball,.goal::after,.clockl.over{animation:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="top">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#f6f8f1" stroke="#ffd23f" stroke-width="2"/><path d="M15 8l5 3.6-1.9 5.9h-6.2L10 11.6z" fill="#053a1e"/><path d="M15 8V3M20 11.6l5-1.6M18.1 17.5l3 4M11.9 17.5l-3 4M10 11.6L5 10" stroke="#053a1e" stroke-width="1.6"/></svg><span id="tname">Copa Verde</span> <small id="tdate">5 décembre</small></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="sync" id="sync"><i></i>Connexion…</div>
+</div>
+<main id="view"></main>
+<div class="toast" id="toast" role="status"></div>
+<dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Annuler</button><button class="btn warn" id="dlgOk">Confirmer</button></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ==== À CONFIGURER : Supabase > Project Settings > API ==== */
+const SB_URL='https://chvagxyhghsvtjdxnfqd.supabase.co';
+const SB_KEY='A_REMPLIR_cle_anon_publique';
+</script>
+<script>
+{
+const DEF={name:'Copa Verde',date:'2026-12-05',start:'13:00',fields:3,dur:20,koDur:20,pause:5,groups:4,ko:8,price:0};
+const STAFF=['Jolivet','Louis','Maxime'];
+const COLORS=['#e63946','#1d7cf2','#f4a261','#8338ec','#06d6a0','#ffbe0b','#ff006e','#3a86ff','#fb5607','#2ec4b6','#9b5de5','#f15bb5','#00bbf9','#7cb518','#ef476f','#118ab2'];
+const ROUTES=[['live','Suivi live'],['telecommande','Télécommande'],['programme','Programme'],['poules','Poules'],['finales','Phases finales'],['inscriptions','Inscriptions'],['reglages','Réglages']];
+const PH={qf:'Quart',sf:'Demi',final:'Finale'};
+let db=null,cfg={...DEF},teams=[],players=[],matches=[];
+const got={};let pendingRender=false;
+const ui={sel:null,resp:'',q:'',unpaid:false,edit:false};
+try{const s=JSON.parse(localStorage.getItem('cv-ui')||'{}');ui.sel=s.sel||null;ui.resp=s.resp||''}catch(e){}
+const saveUi=()=>{try{localStorage.setItem('cv-ui',JSON.stringify({sel:ui.sel,resp:ui.resp}))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d)=>{const n=Number(v);return Number.isFinite(n)?n:d};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+function ask(msg,ok='Confirmer'){return new Promise(r=>{const d=$('#dlg');$('#dlgMsg').textContent=msg;$('#dlgOk').textContent=ok;
+ const done=v=>{d.close();$('#dlgOk').onclick=$('#dlgNo').onclick=null;r(v)};$('#dlgOk').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);
+ try{d.showModal()}catch(e){r(true)}})}
+function errMsg(e){return e&&e.code==='invalid_argument'?"Écriture refusée par la base.":e&&e.code==='quota_exceeded'?'Base pleine.':'Erreur : '+(e&&e.message||e)}
+const chains={};
+function write(path,op,data){
+ if(!db){toast('Base de données indisponible');return Promise.resolve()}
+ const ref=db.doc(path);
+ chains[path]=(chains[path]||Promise.resolve()).then(()=>op==='del'?ref.delete():ref[op](data)).catch(e=>{toast(errMsg(e))});
+ return chains[path]}
+const upd=(id,d)=>{const m=matches.find(x=>x.id===id);if(m)Object.assign(m,d);render(true);return write('matches/'+id,'update',d)};
+const saveCfg=d=>{cfg={...cfg,...d};render(true);return write('meta/config','set',{...cfg})};
+
+/* ---------- tournament logic ---------- */
+const letters=()=>{const L='ABCDEFGH'.slice(0,Math.max(1,Math.min(8,num(cfg.groups,4)))).split('');for(const t of teams)if(t.group&&!L.includes(t.group))L.push(t.group);return L.sort()};
+const team=id=>teams.find(t=>t.id===id);
+const tcolor=t=>t?(t.c||COLORS[Math.max(0,teams.indexOf(t))%COLORS.length]):'#9aa';
+const mById=id=>matches.find(m=>m.id===id);
+function sideId(m,s){if(m[s])return m[s];const src=m['src'+s];if(src&&src.startsWith('W:')){const w=winner(mById(src.slice(2)));return w||''}return ''}
+function sideName(m,s){const t=team(sideId(m,s));return t?t.name:(m['lab'+s]||'À définir')}
+function winner(m){if(!m||m.st!=='done')return null;const h=sideId(m,'h'),a=sideId(m,'a');if(m.sh>m.sa)return h;if(m.sa>m.sh)return a;if(m.pen==='h')return h;if(m.pen==='a')return a;return null}
+const isKO=m=>m.phase!=='group';
+const durOf=m=>num(isKO(m)?cfg.koDur:cfg.dur,20)*60000;
+const elapsed=m=>num(m.el,0)+(m.st==='live'&&m.t0?Date.now()-m.t0:0);
+function clockTxt(m){const r=durOf(m)-elapsed(m),a=Math.abs(r),s=Math.floor(a/1000),t=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');return{t:(r<0?'+':'')+t,over:r<0}}
+function slotTimes(){const ko=new Set(matches.filter(isKO).map(m=>m.slot));const max=Math.max(0,...matches.map(m=>num(m.slot,0)));const out=[];let t=0;
+ for(let s=0;s<=max+1;s++){out[s]=t;t+=num(ko.has(s)?cfg.koDur:cfg.dur,20)+num(cfg.pause,0)}return out}
+let ST=[];
+function hhmm(min){const [h,m]=String(cfg.start||'13:00').split(':').map(Number);const v=((h||0)*60+(m||0)+min);return String(Math.floor(v/60)%24).padStart(2,'0')+':'+String(Math.round(v%60)).padStart(2,'0')}
+const mTime=m=>hhmm(ST[num(m.slot,0)]||0);
+const mLabel=m=>m.phase==='group'?'Poule '+m.group:m.phase==='final'?'Finale':PH[m.phase]+' '+m.id.replace(/\D/g,'');
+const sorted=()=>[...matches].sort((a,b)=>num(a.slot,0)-num(b.slot,0)||num(a.field,1)-num(b.field,1));
+function table(g){const R=new Map(teams.filter(t=>t.group===g).map(t=>[t.id,{id:t.id,name:t.name,t,j:0,v:0,n:0,d:0,bp:0,bc:0,pts:0}]));
+ for(const m of matches){if(m.phase!=='group'||m.group!==g||m.st!=='done')continue;const h=R.get(m.h),a=R.get(m.a);if(!h||!a)continue;
+  h.j++;a.j++;h.bp+=m.sh;h.bc+=m.sa;a.bp+=m.sa;a.bc+=m.sh;
+  if(m.sh>m.sa){h.v++;a.d++;h.pts+=3}else if(m.sh<m.sa){a.v++;h.d++;a.pts+=3}else{h.n++;a.n++;h.pts++;a.pts++}}
+ return [...R.values()].map(r=>({...r,diff:r.bp-r.bc})).sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.bp-x.bp||x.name.localeCompare(y.name))}
+function roundRobin(ids){const a=[...ids];if(a.length%2)a.push(null);const n=a.length,R=[];
+ for(let r=0;r<n-1;r++){const p=[];for(let i=0;i<n/2;i++){const x=a[i],y=a[n-1-i];if(x&&y)p.push(r%2?[y,x]:[x,y])}R.push(p);a.splice(1,0,a.pop())}return R}
+const qualCount=()=>{const k=num(cfg.ko,8);return k};
+async function genGroups(){
+ const L=letters().slice(0,num(cfg.groups,4));const F=Math.max(1,num(cfg.fields,3));
+ if(teams.some(t=>!L.includes(t.group))){toast("Toutes les équipes n'ont pas de poule : faites le tirage au sort d'abord.");return}
+ if(matches.length&&!await ask('Recréer le calendrier des poules ? Les matchs de poule existants (et leurs scores) seront effacés.','Recréer'))return;
+ const rounds=L.map(g=>roundRobin(teams.filter(t=>t.group===g).map(t=>t.id)));
+ const list=[];const maxR=Math.max(0,...rounds.map(r=>r.length));
+ for(let r=0;r<maxR;r++)L.forEach((g,gi)=>(rounds[gi][r]||[]).forEach(p=>list.push({g,p})));
+ for(const m of matches.filter(m=>m.phase==='group'))await write('matches/'+m.id,'del');
+ const cnt={};
+ for(let i=0;i<list.length;i++){const {g,p}=list[i];cnt[g]=(cnt[g]||0)+1;
+  await write('matches/g-'+g+'-'+cnt[g],'set',{phase:'group',group:g,h:p[0],a:p[1],sh:0,sa:0,st:'todo',el:0,t0:null,field:i%F+1,slot:Math.floor(i/F),resp:'',pen:''})}
+ toast(list.length+' matchs de poule créés')}
+function qualifiers(){const L=letters().slice(0,num(cfg.groups,4)),T=L.map(table),S=qualCount();
+ const pick=(g,p)=>{const r=T[L.indexOf(g)]?.[p-1];return{id:r?r.id:'',lab:p+(p===1?'er ':'e ')+'poule '+g}};
+ if(S===8&&L.length===4)return[[pick('A',1),pick('B',2)],[pick('C',1),pick('D',2)],[pick('B',1),pick('A',2)],[pick('D',1),pick('C',2)]];
+ if(S===8&&L.length===2)return[[pick('A',1),pick('B',4)],[pick('B',2),pick('A',3)],[pick('B',1),pick('A',4)],[pick('A',2),pick('B',3)]];
+ if(S===4&&L.length===2)return[[pick('A',1),pick('B',2)],[pick('B',1),pick('A',2)]];
+ const seeds=[];const maxP=Math.max(0,...T.map(t=>t.length));
+ for(let p=1;p<=maxP&&seeds.length<S;p++){const tier=T.map((t,i)=>t[p-1]&&{...t[p-1],g:L[i],p}).filter(Boolean).sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.bp-x.bp);
+  for(const r of tier)if(seeds.length<S)seeds.push({id:r.id,lab:(p===1?'1er':p+'e')+' poule '+r.g})}
+ while(seeds.length<S)seeds.push({id:'',lab:'Qualifié '+(seeds.length+1)});
+ const P=S===8?[[1,8],[4,5],[2,7],[3,6]]:S===4?[[1,4],[2,3]]:[[1,2]];return P.map(([x,y])=>[seeds[x-1],seeds[y-1]])}
+async function genKO(){
+ const gm=matches.filter(m=>m.phase==='group');if(!gm.length){toast('Créez d’abord le calendrier des poules.');return}
+ const left=gm.filter(m=>m.st!=='done').length;
+ if(!await ask((left?left+' match(s) de poule ne sont pas terminés. ':'')+'Générer les phases finales à partir du classement actuel ? Les phases finales existantes seront remplacées.','Générer'))return;
+ for(const m of matches.filter(isKO))await write('matches/'+m.id,'del');
+ const F=Math.max(1,num(cfg.fields,3));let slot=Math.max(...gm.map(m=>num(m.slot,0)))+1;
+ const pairs=qualifiers();const R=[];
+ if(pairs.length===4){R.push(pairs.map((p,i)=>({id:'qf'+(i+1),phase:'qf',h:p[0].id,a:p[1].id,labh:p[0].lab,laba:p[1].lab})));
+  R.push([{id:'sf1',phase:'sf',srch:'W:qf1',srca:'W:qf2',labh:'Vainqueur Quart 1',laba:'Vainqueur Quart 2'},{id:'sf2',phase:'sf',srch:'W:qf3',srca:'W:qf4',labh:'Vainqueur Quart 3',laba:'Vainqueur Quart 4'}]);
+  R.push([{id:'final',phase:'final',srch:'W:sf1',srca:'W:sf2',labh:'Vainqueur Demi 1',laba:'Vainqueur Demi 2'}])}
+ else if(pairs.length===2){R.push(pairs.map((p,i)=>({id:'sf'+(i+1),phase:'sf',h:p[0].id,a:p[1].id,labh:p[0].lab,laba:p[1].lab})));
+  R.push([{id:'final',phase:'final',srch:'W:sf1',srca:'W:sf2',labh:'Vainqueur Demi 1',laba:'Vainqueur Demi 2'}])}
+ else R.push([{id:'final',phase:'final',h:pairs[0][0].id,a:pairs[0][1].id,labh:pairs[0][0].lab,laba:pairs[0][1].lab}]);
+ for(const round of R){for(let i=0;i<round.length;i++){const {id,...m}=round[i];
+   await write('matches/'+id,'set',{h:'',a:'',srch:'',srca:'',...m,sh:0,sa:0,st:'todo',el:0,t0:null,field:i%F+1,slot:slot+Math.floor(i/F),resp:'',pen:''})}
+  slot+=Math.ceil(round.length/F)}
+ toast('Phases finales générées')}
+function estimate(){const N=teams.length||16,G=Math.max(1,num(cfg.groups,4)),F=Math.max(1,num(cfg.fields,3));let gm=0;
+ for(let i=0;i<G;i++){const n=Math.floor(N/G)+(i<N%G?1:0);gm+=n*(n-1)/2}
+ const gs=Math.ceil(gm/F),K=qualCount();const ks=(K>=8?Math.ceil(4/F):0)+(K>=4?Math.ceil(2/F):0)+1;
+ const tot=gs*(num(cfg.dur,20)+num(cfg.pause,0))+ks*(num(cfg.koDur,20)+num(cfg.pause,0))-num(cfg.pause,0);
+ return{N,gm,gs,ks,end:hhmm(tot),per:Math.floor(N/G)}}
+
+/* ---------- views ---------- */
+function teamDot(t){return '<span class="dot" style="--c:'+esc(tcolor(t))+'"></span>'}
+function pitchSVG(){return '<svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.75)" stroke-width=".6"><rect x="2" y="2" width="96" height="58" rx="1"/><line x1="50" y1="2" x2="50" y2="60"/><circle cx="50" cy="31" r="8"/><rect x="2" y="17" width="13" height="28"/><rect x="85" y="17" width="13" height="28"/><rect x="0" y="25" width="2" height="12" fill="rgba(255,255,255,.4)"/><rect x="98" y="25" width="2" height="12" fill="rgba(255,255,255,.4)"/></g><circle cx="50" cy="31" r=".9" fill="#fff"/></svg>'}
+const POS=[[7,50],[24,26],[24,74],[38,42],[44,64]];
+function playersHTML(m){let h='',seed=0;for(const s of ['h','a']){const c=tcolor(team(sideId(m,s)));
+ POS.forEach(([x,y],i)=>{seed++;const X=s==='h'?x:100-x,Y=s==='h'?y:100-y;const dx=(((seed*37)%17)-8)*2.2,dy=(((seed*53)%19)-9)*1.6;
+  h+='<span class="pl" style="--c:'+esc(c)+';left:'+X+'%;top:'+Y+'%;--dx:'+dx+'px;--dy:'+dy+'px;--d:'+(1.6+(seed%5)*.45)+'s;--dl:-'+(seed%7)*.4+'s"></span>'})}
+ return h+'<span class="ball"></span>'}
+function boardMatch(f){const ms=sorted().filter(m=>num(m.field,1)===f);
+ return ms.find(m=>m.st==='live')||ms.find(m=>m.st==='pause')||ms.find(m=>m.st==='todo')||[...ms].reverse().find(m=>m.st==='done')||null}
+function renderLive(v){
+ const F=Math.max(1,num(cfg.fields,3));
+ if(!v.querySelector('.livewrap')){v.innerHTML='<div class="livewrap"><div class="livehead"><div><h1 id="lvT"></h1><div class="prog"><b id="lvP"></b></div><div class="small" id="lvS" style="opacity:.75;margin-top:4px"></div></div><div class="now" id="lvNow"></div></div><div class="pitches" id="lvB"></div><div class="lower"><section><h3>Prochains matchs</h3><div id="lvN"></div></section><section><h3>Derniers résultats</h3><div id="lvR"></div></section><section><h3>Classements</h3><div class="mini" id="lvG"></div></section></div></div>'}
+ $('#lvT').textContent=cfg.name||'Copa Verde';
+ const done=matches.filter(m=>m.st==='done').length;$('#lvP').style.width=(matches.length?done/matches.length*100:0)+'%';
+ $('#lvS').textContent=matches.length?done+' / '+matches.length+' matchs joués':'Calendrier pas encore généré';
+ const B=$('#lvB');
+ while(B.children.length>F)B.lastChild.remove();
+ while(B.children.length<F){const a=document.createElement('article');a.className='board';B.appendChild(a)}
+ for(let f=1;f<=F;f++){const el=B.children[f-1],m=boardMatch(f);
+  if(!m){if(el.dataset.key!=='none'){el.dataset.key='none';el.className='board idle';el.innerHTML='<header><b>Terrain '+f+'</b><span class="pill">Libre</span></header><div class="field">'+pitchSVG()+'</div><div class="meta" style="margin-top:8px">Aucun match prévu</div>'}continue}
+  const hn=sideName(m,'h'),an=sideName(m,'a'),key=[m.id,m.st,hn,an,m.resp,tcolor(team(sideId(m,'h'))),tcolor(team(sideId(m,'a')))].join('|');
+  const score=m.sh+'-'+m.sa;
+  if(el.dataset.key!==key){el.dataset.key=key;el.dataset.score=score;
+   const st=m.st==='live'?'<span class="pill live">● En direct</span>':m.st==='pause'?'<span class="pill pause">Pause</span>':m.st==='done'?'<span class="pill done">Terminé</span>':'<span class="pill">À '+esc(mTime(m))+'</span>';
+   const next=sorted().find(x=>num(x.field,1)===f&&x.st==='todo'&&x.id!==m.id);
+   el.className='board'+(m.st==='todo'||m.st==='done'?' idle':'');
+   el.innerHTML='<header><b>Terrain '+f+'</b>'+st+'</header><div class="sb"><div class="tm">'+teamDot(team(sideId(m,'h')))+esc(hn)+'</div><div class="sc" data-s>'+m.sh+'–'+m.sa+'</div><div class="tm a">'+esc(an)+teamDot(team(sideId(m,'a')))+'</div></div>'
+    +'<div class="clockl" data-clock="'+esc(m.id)+'"></div><div class="meta">'+esc(mLabel(m))+(m.pen?' · tirs au but : '+esc(sideName(m,m.pen)):'')+'</div>'
+    +'<div class="field '+(m.st==='live'?'on':m.st==='pause'?'pz':'')+'">'+pitchSVG()+(m.st==='todo'?'':playersHTML(m))+'</div>'
+    +'<footer><span>Resp. : '+esc(m.resp||'—')+'</span><span>'+(next?'Ensuite '+esc(mTime(next))+' : '+esc(sideName(next,'h'))+' – '+esc(sideName(next,'a')):'')+'</span></footer>'}
+  else if(el.dataset.score!==score){el.dataset.score=score;el.querySelector('[data-s]').textContent=m.sh+'–'+m.sa;
+   if(m.st==='live'){el.classList.remove('goal');void el.offsetWidth;el.classList.add('goal');clearTimeout(el._g);el._g=setTimeout(()=>el.classList.remove('goal'),2700)}}}
+ const nx=sorted().filter(m=>m.st==='todo').slice(0,6);
+ $('#lvN').innerHTML=nx.length?nx.map(m=>'<div class="li"><span class="t">'+esc(mTime(m))+'</span><span>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'<br><span class="small" style="opacity:.7">'+esc(mLabel(m))+' · T'+num(m.field,1)+'</span></span><span class="small">'+esc(m.resp||'')+'</span></div>').join(''):'<p class="small" style="opacity:.7">Rien à venir</p>';
+ const rs=matches.filter(m=>m.st==='done').sort((a,b)=>num(b.doneAt,0)-num(a.doneAt,0)).slice(0,6);
+ $('#lvR').innerHTML=rs.length?rs.map(m=>'<div class="li"><span class="small" style="opacity:.7">'+esc(mLabel(m))+'</span><span>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</span><span class="t">'+m.sh+'–'+m.sa+(m.pen?'*':'')+'</span></div>').join(''):'<p class="small" style="opacity:.7">Pas encore de résultat</p>';
+ const L=letters().slice(0,num(cfg.groups,4));
+ $('#lvG').innerHTML=L.map(g=>'<div><b>Poule '+esc(g)+'</b>'+table(g).map((r,i)=>'<p><span>'+(i+1)+'. '+esc(r.name)+'</span><span>'+r.pts+'</span></p>').join('')+'</div>').join('')}
+function mItem(m){const pl=m.st==='live'?'<span class="pill live">Live</span>':m.st==='pause'?'<span class="pill pause">Pause</span>':m.st==='done'?'<span class="sc2">'+m.sh+'–'+m.sa+'</span>':'<span class="pill">À venir</span>';
+ return '<button class="mi" data-sel="'+esc(m.id)+'" aria-current="'+(ui.sel===m.id)+'"><span class="t">'+esc(mTime(m))+'<small>Terrain '+num(m.field,1)+'</small></span><span class="w">'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'<small>'+esc(mLabel(m))+(m.resp?' · '+esc(m.resp):'')+'</small></span>'+pl+'</button>'}
+function renderRemote(v){
+ if(!matches.length){v.innerHTML='<div class="head"><h2>Télécommande</h2></div><div class="empty">Aucun match. Générez le calendrier dans Réglages.</div>';return}
+ let m=mById(ui.sel);if(!m){m=sorted().find(x=>x.st==='live'||x.st==='pause')||sorted().find(x=>x.st==='todo')||sorted()[0];ui.sel=m.id}
+ const F=Math.max(1,num(cfg.fields,3)),c=clockTxt(m),tie=m.sh===m.sa,ko=isKO(m);
+ const acts=m.st==='todo'?'<button class="btn pri" data-a="start">▶ Lancer le match</button>':m.st==='live'?'<button class="btn yel" data-a="pause">❚❚ Pause</button><button class="btn warn" data-a="end">Fin du match</button>':m.st==='pause'?'<button class="btn pri" data-a="resume">▶ Reprendre</button><button class="btn warn" data-a="end">Fin du match</button>':'<button class="btn" data-a="reopen">Rouvrir le match</button>';
+ v.innerHTML='<section class="ctl"><div class="lbl"><span><b>'+esc(mLabel(m))+'</b> · '+esc(mTime(m))+'</span><label class="row" style="gap:6px">Terrain <select id="rField" style="width:auto;min-height:40px">'+Array.from({length:Math.max(F,num(m.field,1))},(_,i)=>'<option'+(num(m.field,1)===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label></div>'
+ +'<div class="duel">'+['h','a'].map(s=>'<div class="side"><div class="nm">'+teamDot(team(sideId(m,s)))+esc(sideName(m,s))+'</div><div class="big">'+m['s'+s]+'</div><div class="pm"><button data-sc="'+s+'" data-d="-1" aria-label="Retirer un but">−</button><button class="plus" data-sc="'+s+'" data-d="1" aria-label="Ajouter un but">+1</button></div></div>').join('')+'</div>'
+ +'<div class="bigclock'+(c.over?' over':'')+'" data-clock="'+esc(m.id)+'" data-big>'+c.t+'</div><div class="meta">'+(m.st==='done'?'Match terminé':m.st==='todo'?'Durée '+num(ko?cfg.koDur:cfg.dur,20)+' min':'Temps restant')+'</div>'
+ +'<div class="acts">'+acts+(m.st!=='todo'?'<button class="btn" data-a="reset">Réinitialiser</button>':'')+'</div>'
+ +(ko&&tie&&m.st!=='todo'?'<p style="margin:14px 0 6px">Égalité : vainqueur aux tirs au but</p><div class="chips">'+['h','a'].map(s=>'<button class="chip" data-pen="'+s+'" aria-pressed="'+(m.pen===s)+'">'+esc(sideName(m,s))+'</button>').join('')+'</div>':'')
+ +'<p style="margin:14px 0 6px">Responsable du match</p><div class="chips">'+STAFF.map(p=>'<button class="chip" data-resp="'+p+'" aria-pressed="'+(m.resp===p)+'">'+p+'</button>').join('')+'</div></section>';
+ const S=sorted(),live=S.filter(x=>x.st==='live'||x.st==='pause'),todo=S.filter(x=>x.st==='todo'),dn=S.filter(x=>x.st==='done').reverse();
+ v.innerHTML+=(live.length?'<h3 style="margin:8px 0">En cours</h3><div class="mlist">'+live.map(mItem).join('')+'</div>':'')
+ +'<h3 style="margin:18px 0 8px">À venir</h3><div class="mlist">'+(todo.length?todo.map(mItem).join(''):'<p class="muted">Tous les matchs ont été joués.</p>')+'</div>'
+ +(dn.length?'<details style="margin-top:18px"><summary class="cond" style="font-size:22px;font-weight:700;cursor:pointer;min-height:44px">Terminés ('+dn.length+')</summary><div class="mlist" style="margin-top:8px">'+dn.map(mItem).join('')+'</div></details>':'')}
+function respSelect(m){return '<select data-rsel="'+esc(m.id)+'" aria-label="Responsable"><option value="">—</option>'+STAFF.map(p=>'<option'+(m.resp===p?' selected':'')+'>'+p+'</option>').join('')+'</select>'}
+function renderProg(v){
+ const S=sorted().filter(m=>!ui.resp||m.resp===ui.resp);
+ const counts=STAFF.map(p=>p+' ('+matches.filter(m=>m.resp===p).length+')');
+ v.innerHTML='<div class="head"><div><h2>Programme</h2><p>'+matches.length+' matchs · '+matches.filter(m=>!m.resp).length+' sans responsable</p></div><div class="chips"><button class="chip" data-f="" aria-pressed="'+(!ui.resp)+'">Tous</button>'+STAFF.map((p,i)=>'<button class="chip" data-f="'+p+'" aria-pressed="'+(ui.resp===p)+'">'+esc(counts[i])+'</button>').join('')+'</div></div>'
+ +(S.length?'<div class="panel"><table class="stack"><thead><tr><th>Heure</th><th>Terrain</th><th>Phase</th><th>Match</th><th class="n">Score</th><th>Statut</th><th>Responsable</th></tr></thead><tbody>'
+ +S.map(m=>'<tr><td class="n" style="text-align:left"><b>'+esc(mTime(m))+'</b></td><td>'+num(m.field,1)+'</td><td>'+esc(mLabel(m))+'</td><td>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</td><td class="n">'+(m.st==='todo'?'':m.sh+'–'+m.sa)+'</td><td><span class="pill '+(m.st==='todo'?'':m.st)+'">'+({todo:'À venir',live:'En direct',pause:'Pause',done:'Terminé'}[m.st]||'')+'</span></td><td style="min-width:130px">'+respSelect(m)+'</td></tr>').join('')
+ +'</tbody></table></div>':'<div class="empty">'+(matches.length?'Aucun match pour ce responsable.':'Le calendrier n’est pas encore généré (Réglages).')+'</div>')}
+function renderGroups(v){
+ const L=letters().slice(0,num(cfg.groups,4)),Q=qualCount(),perQ=L.length?Math.floor(Q/L.length):0;
+ v.innerHTML='<div class="head"><div><h2>Poules et classements</h2><p>Victoire 3 pts · nul 1 pt · départage : différence de buts, puis buts marqués. Liseré vert : qualifiés directs.</p></div></div><div class="grid">'
+ +L.map(g=>{const T=table(g),ms=sorted().filter(m=>m.phase==='group'&&m.group===g);
+  return '<section class="panel"><h3 style="margin-bottom:8px">Poule '+esc(g)+'</h3>'+(T.length?'<div class="scroll"><table><thead><tr><th>Équipe</th><th class="n">J</th><th class="n">G</th><th class="n">N</th><th class="n">P</th><th class="n">Diff</th><th class="n">Pts</th></tr></thead><tbody>'
+  +T.map((r,i)=>'<tr class="'+(i<perQ?'q':'')+'"><td>'+(i+1)+'. '+teamDot(r.t)+esc(r.name)+'</td><td class="n">'+r.j+'</td><td class="n">'+r.v+'</td><td class="n">'+r.n+'</td><td class="n">'+r.d+'</td><td class="n">'+(r.diff>0?'+':'')+r.diff+'</td><td class="n"><b>'+r.pts+'</b></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Aucune équipe dans cette poule.</p>')
+  +(ms.length?'<table style="margin-top:12px"><tbody>'+ms.map(m=>'<tr><td class="muted small">'+esc(mTime(m))+' · T'+num(m.field,1)+'</td><td>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</td><td class="n"><b>'+(m.st==='todo'?'':m.sh+'–'+m.sa)+'</b>'+(m.st==='live'?' <span class="pill live">Live</span>':'')+'</td></tr>').join('')+'</tbody></table>':'')+'</section>'}).join('')+'</div>'}
+function renderKO(v){
+ const ko=sorted().filter(isKO);
+ const rounds=[['qf','Quarts de finale'],['sf','Demi-finales'],['final','Finale']].map(([p,t])=>[t,ko.filter(m=>m.phase===p)]).filter(r=>r[1].length);
+ const opt=(m,s)=>'<select data-ko="'+esc(m.id)+'" data-s="'+s+'" aria-label="Équipe"><option value="">'+esc(m['lab'+s]||'Auto')+'</option>'+teams.map(t=>'<option value="'+esc(t.id)+'"'+(m[s]===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select>';
+ const card=m=>{const w=winner(m);return '<div class="bm'+(m.phase==='final'?' final':'')+'"><div class="hd"><span>'+esc(mLabel(m))+'</span><span>'+esc(mTime(m))+' · T'+num(m.field,1)+(m.resp?' · '+esc(m.resp):'')+'</span></div>'
+  +['h','a'].map(s=>{const id=sideId(m,s);return '<div class="r'+(w&&w===id?' win':'')+'"><span>'+(ui.edit?opt(m,s):teamDot(team(id))+esc(sideName(m,s)))+'</span><span class="s">'+(m.st==='todo'?'':m['s'+s])+(m.pen===s?' <small>tab</small>':'')+'</span></div>'}).join('')+'</div>'};
+ const fin=ko.find(m=>m.phase==='final'),champ=fin&&team(winner(fin));
+ v.innerHTML='<div class="head"><div><h2>Phases finales</h2><p>'+(ko.length?'Les vainqueurs avancent automatiquement à la fin de chaque match.':'Pas encore générées.')+'</p></div><div class="row">'+(ko.length?'<button class="btn" id="koEdit">'+(ui.edit?'Terminer la modification':'Modifier les affiches')+'</button>':'')+'<button class="btn pri" id="koGen">'+(ko.length?'Régénérer':'Générer depuis les poules')+'</button></div></div>'
+ +(champ?'<div class="panel" style="background:var(--deep);color:var(--chalk);margin-bottom:16px;text-align:center"><div class="cond" style="font-size:20px;color:var(--card)">Vainqueur de la '+esc(cfg.name)+'</div><div class="cond" style="font-size:48px;font-weight:800">'+esc(champ.name)+'</div></div>':'')
+ +(rounds.length?'<div class="bracket">'+rounds.map(([t,ms])=>'<div class="round"><h3>'+t+'</h3><div class="rm">'+ms.map(card).join('')+'</div></div>').join('')+'</div>':'<div class="empty">Une fois les poules jouées, cliquez sur « Générer depuis les poules ». Les affiches restent modifiables à la main.</div>')}
+function renderIns(v){
+ const q=ui.q.trim().toLowerCase();
+ const P=players.filter(p=>(!q||(p.name||'').toLowerCase().includes(q)||(team(p.team)?.name||'').toLowerCase().includes(q))&&(!ui.unpaid||!p.paid));
+ const n=players.length,paid=players.filter(p=>p.paid),c=k=>players.filter(p=>p.diet===k).length,price=num(cfg.price,0);
+ const tiles=[[n,'inscrits'],[paid.length+' / '+n,'ont payé'],[paid.filter(p=>p.pay==='cash').length,'en cash'],[paid.filter(p=>p.pay==='virement').length,'par virement'],[c('viande'),'viande'],[c('poisson'),'poisson'],[c('vegan'),'vegan'],[n-c('viande')-c('poisson')-c('vegan'),'régime non renseigné']];
+ if(price)tiles.splice(2,0,[(paid.length*price)+' €','encaissés sur '+(n*price)+' €']);
+ const groups=letters();
+ const row=p=>{const cap=team(p.team)?.cap===p.id;return '<tr><td><button type="button" class="star" data-cap="'+esc(p.id)+'" aria-pressed="'+cap+'" aria-label="Capitaine" title="Capitaine">★</button></td><td><input type="text" id="pn-'+esc(p.id)+'" data-pn="'+esc(p.id)+'" value="'+esc(p.name)+'" aria-label="Nom"></td><td><label class="row" style="gap:4px"><input type="checkbox" data-pp="'+esc(p.id)+'"'+(p.paid?' checked':'')+' aria-label="Payé"><span class="ph small">Payé</span></label></td>'
+  +'<td><select data-pm="'+esc(p.id)+'" aria-label="Moyen de paiement"><option value="">Paiement ?</option><option value="cash"'+(p.pay==='cash'?' selected':'')+'>Cash</option><option value="virement"'+(p.pay==='virement'?' selected':'')+'>Virement</option></select></td>'
+  +'<td><select data-pd="'+esc(p.id)+'" aria-label="Régime"><option value="">Régime ?</option>'+['viande','poisson','vegan'].map(d=>'<option value="'+d+'"'+(p.diet===d?' selected':'')+'>'+d[0].toUpperCase()+d.slice(1)+'</option>').join('')+'</select></td><td><button class="x" data-px="'+esc(p.id)+'" aria-label="Supprimer">×</button></td></tr>'};
+ const card=(t,ps)=>'<section class="panel team" style="--c:'+esc(t?tcolor(t):'#999')+'">'+(t?'<div class="th"><input type="text" id="tn-'+esc(t.id)+'" data-tn="'+esc(t.id)+'" value="'+esc(t.name)+'" aria-label="Nom de l’équipe" style="font-weight:700"><select data-tg="'+esc(t.id)+'" aria-label="Poule"><option value="">Poule</option>'+groups.map(g=>'<option'+(t.group===g?' selected':'')+'>'+g+'</option>').join('')+'</select><button class="x" data-tx="'+esc(t.id)+'" aria-label="Supprimer l’équipe">×</button></div>':'<h3 style="margin-bottom:8px">Sans équipe</h3>')
+  +'<p class="small muted" style="margin:0 0 6px">'+(t&&t.cap&&players.find(x=>x.id===t.cap)?'Capitaine : '+esc(players.find(x=>x.id===t.cap).name)+' · ':'Touchez ★ pour désigner le capitaine · ')+ps.length+' joueur(s) · '+ps.filter(p=>p.paid).length+' payé(s)</p>'
+  +(ps.length?'<table class="pt"><thead><tr><th>Capitaine</th><th>Nom</th><th>Payé</th><th>Moyen</th><th>Régime</th><th></th></tr></thead><tbody>'+ps.map(row).join('')+'</tbody></table>':'')
+  +(t?'<form class="addp" data-add="'+esc(t.id)+'"><input type="text" id="np-'+esc(t.id)+'" placeholder="Ajouter un joueur" aria-label="Nom du nouveau joueur"><button class="btn pri">Ajouter</button></form>':'')+'</section>';
+ const orphans=P.filter(p=>!team(p.team));
+ v.innerHTML='<div class="head"><div><h2>Inscriptions</h2><p>'+teams.length+' équipes · tout est enregistré dès que vous quittez un champ.</p></div><div class="row"><button class="btn pri" id="addT">+ Équipe</button></div></div>'
+ +'<div class="tiles">'+tiles.map(([b,s])=>'<div class="tile"><b>'+esc(b)+'</b><span>'+esc(s)+'</span></div>').join('')+'</div>'
+ +'<div class="row" style="margin-bottom:16px"><input type="search" id="insQ" placeholder="Rechercher un joueur ou une équipe" value="'+esc(ui.q)+'" style="flex:1 1 240px"><label class="row" style="gap:8px"><input type="checkbox" id="insU"'+(ui.unpaid?' checked':'')+'> Non payés seulement</label></div>'
+ +(teams.length?'<div class="grid wide">'+teams.filter(t=>!q||t.name.toLowerCase().includes(q)||P.some(p=>p.team===t.id)).map(t=>card(t,P.filter(p=>p.team===t.id))).join('')+(orphans.length?card(null,orphans):'')+'</div>':'<div class="empty">Aucune équipe. Ajoutez-en ici ou créez-les d’un coup dans Réglages.</div>')}
+function renderCfg(v){
+ const e=estimate(),L=letters().slice(0,num(cfg.groups,4));
+ const f=(k,l,type,extra='')=>'<label>'+l+'<input type="'+type+'" id="cfg-'+k+'" data-cfg="'+k+'" value="'+esc(cfg[k])+'" '+extra+'></label>';
+ v.innerHTML='<div class="head"><div><h2>Réglages du tournoi</h2><p>Adaptez le format au nombre d’équipes présentes : les horaires se recalculent tout seuls.</p></div></div>'
+ +'<section class="panel"><div class="form">'+f('name','Nom','text')+f('date','Date','date')+f('start','Heure du 1er match','time')+f('fields','Terrains','number','min="1" max="6"')+f('dur','Durée match de poule (min)','number','min="1"')+f('koDur','Durée phase finale (min)','number','min="1"')+f('pause','Battement entre matchs (min)','number','min="0"')+f('groups','Nombre de poules','number','min="1" max="8"')
+ +'<label>Phase finale<select id="cfg-ko" data-cfg="ko"><option value="8"'+(num(cfg.ko,8)===8?' selected':'')+'>Quarts (8 qualifiés)</option><option value="4"'+(num(cfg.ko,8)===4?' selected':'')+'>Demies (4 qualifiés)</option><option value="2"'+(num(cfg.ko,8)===2?' selected':'')+'>Finale directe (2)</option></select></label>'+f('price','Prix par joueur (€, optionnel)','number','min="0"')+'</div>'
+ +'<p class="est" style="margin:18px 0 0">'+e.N+' équipes · '+L.length+' poule(s) d’environ '+e.per+' · '+e.gm+' matchs de poule sur '+num(cfg.fields,3)+' terrain(s) · fin estimée vers '+e.end+'</p>'
+ +'<p class="small muted" style="margin:4px 0 0">Repère : 16 équipes = 4 poules de 4 et matchs de 20 min. 12 équipes = 3 poules de 4 (les 2 meilleurs troisièmes passent en quarts). 8 équipes = 2 poules de 4, matchs plus longs possibles.</p></section>'
+ +'<h3 style="margin:24px 0 10px">Préparer le tournoi</h3><div class="grid">'
+ +'<section class="panel"><b>1. Équipes</b><p class="small muted">'+teams.length+' équipe(s). Créez des équipes vides à renommer ensuite dans Inscriptions.</p><div class="row"><input type="number" id="nbT" value="16" min="2" max="32" style="width:90px" aria-label="Nombre d’équipes"><button class="btn" id="mkT">Créer les équipes manquantes</button></div></section>'
+ +'<section class="panel"><b>2. Poules</b><p class="small muted">'+L.map(g=>g+' : '+teams.filter(t=>t.group===g).length).join(' · ')+(teams.some(t=>!L.includes(t.group))?' · sans poule : '+teams.filter(t=>!L.includes(t.group)).length:'')+'</p><button class="btn" id="draw">Tirage au sort des poules</button></section>'
+ +'<section class="panel"><b>3. Calendrier</b><p class="small muted">'+matches.filter(m=>m.phase==='group').length+' matchs de poule. Répartis automatiquement sur les terrains.</p><button class="btn pri" id="genG">Générer les matchs de poule</button></section>'
+ +'<section class="panel"><b>4. Phases finales</b><p class="small muted">'+matches.filter(isKO).length+' match(s). À lancer quand les poules sont finies.</p><button class="btn pri" id="genK">Générer les phases finales</button></section>'
+ +'<section class="panel"><b>Zone sensible</b><p class="small muted">Remet tous les scores et chronos à zéro, ou supprime tous les matchs.</p><div class="row"><button class="btn warn" id="rstAll">Remettre à zéro</button><button class="btn warn" id="delAll">Supprimer les matchs</button></div></section></div>'}
+
+/* ---------- render + events ---------- */
+const VIEWS={live:renderLive,telecommande:renderRemote,programme:renderProg,poules:renderGroups,finales:renderKO,inscriptions:renderIns,reglages:renderCfg};
+let route='';
+function getRoute(){const h=location.hash.slice(1);return VIEWS[h]?h:(innerWidth<700?'telecommande':'live')}
+function render(force){
+ const v=$('#view'),a=document.activeElement;
+ if(!force&&a&&v.contains(a)&&a.matches('[data-pn],[data-tn],[data-cfg],#nbT')){pendingRender=true;return}
+ pendingRender=false;ST=slotTimes();
+ const r=getRoute();if(r!==route){route=r;v.innerHTML='';$('#tabs').innerHTML=ROUTES.map(([k,l])=>'<a href="#'+k+'"'+(k===r?' aria-current="page"':'')+'>'+l+'</a>').join('')}
+ const fid=a&&v.contains(a)?a.id:null,sel=fid&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null,keep=fid&&fid.startsWith('np-')?a.value:null;
+ $('#tname').textContent=cfg.name||'Copa Verde';
+ try{const d=new Date(cfg.date+'T12:00');$('#tdate').textContent=isNaN(d)?'':d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}catch(e){}
+ VIEWS[r](v);tick();
+ if(fid){const n=document.getElementById(fid);if(n){if(keep!=null)n.value=keep;n.focus();if(sel&&n.setSelectionRange)try{n.setSelectionRange(sel[0],sel[1])}catch(e){}}}}
+function tick(){for(const el of document.querySelectorAll('[data-clock]')){const m=mById(el.dataset.clock);if(!m)continue;
+ if(m.st==='todo'&&!el.hasAttribute('data-big')){el.textContent=num(isKO(m)?cfg.koDur:cfg.dur,20)+':00';el.classList.remove('over');continue}
+ const c=clockTxt(m);el.textContent=c.t;el.classList.toggle('over',c.over&&m.st!=='done')}
+ const n=$('#lvNow');if(n)n.textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+setInterval(tick,500);
+addEventListener('hashchange',()=>render(true));
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender)render()},0));
+const v=$('#view');
+v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.sel){ui.sel=d.sel;saveUi();render(true);scrollTo({top:0,behavior:'smooth'});return}
+ const m=mById(ui.sel);
+ if(d.sc&&m){const k='s'+d.sc,nv=Math.max(0,num(m[k],0)+Number(d.d));if(nv!==m[k])upd(m.id,{[k]:nv});return}
+ if(d.resp&&m){upd(m.id,{resp:m.resp===d.resp?'':d.resp});return}
+ if(d.pen&&m){upd(m.id,{pen:m.pen===d.pen?'':d.pen});return}
+ if(d.a&&m){const now=Date.now();
+  if(d.a==='start'){const busy=matches.find(x=>x.id!==m.id&&x.st==='live'&&num(x.field,1)===num(m.field,1));if(busy&&!await ask('Un match est déjà en cours sur ce terrain. Lancer quand même ?','Lancer'))return;upd(m.id,{st:'live',t0:now})}
+  if(d.a==='pause')upd(m.id,{st:'pause',el:elapsed(m),t0:null});
+  if(d.a==='resume')upd(m.id,{st:'live',t0:now});
+  if(d.a==='end'){if(isKO(m)&&m.sh===m.sa)toast('Égalité : choisissez le vainqueur aux tirs au but');upd(m.id,{st:'done',el:elapsed(m),t0:null,doneAt:now})}
+  if(d.a==='reopen')upd(m.id,{st:'pause'});
+  if(d.a==='reset'&&await ask('Remettre ce match à zéro (score et chrono) ?','Réinitialiser'))upd(m.id,{st:'todo',el:0,t0:null,sh:0,sa:0,pen:'',doneAt:null});
+  return}
+ if(b.matches('[data-f]')&&route==='programme'){ui.resp=d.f;saveUi();render(true);return}
+ if(d.cap){const p=players.find(x=>x.id===d.cap),t=p&&team(p.team);if(!t)return;
+  if(t.cap===p.id)write('teams/'+t.id,'update',{cap:''});else{if(!p.name){toast('Donnez d’abord un nom au joueur');return}write('teams/'+t.id,'update',{cap:p.id,name:'Équipe de '+p.name});toast('Nouvelle équipe : Équipe de '+p.name)}return}
+ if(d.px){const p=players.find(x=>x.id===d.px);if(await ask('Supprimer '+(p&&p.name||'ce joueur')+' ?','Supprimer')){const t=p&&team(p.team);if(t&&t.cap===p.id)write('teams/'+t.id,'update',{cap:''});write('players/'+d.px,'del')}return}
+ if(d.tx){const t=team(d.tx),ps=players.filter(p=>p.team===d.tx);if(await ask('Supprimer l’équipe '+(t&&t.name)+(ps.length?' et ses '+ps.length+' joueur(s)':'')+' ?','Supprimer')){for(const p of ps)await write('players/'+p.id,'del');write('teams/'+d.tx,'del')}return}
+ const id=b.id;
+ if(id==='addT'){const k=teams.length+1;write('teams/t'+Date.now().toString(36),'set',{name:'Équipe '+k,group:'',o:k})}
+ if(id==='koEdit'){ui.edit=!ui.edit;render(true)}
+ if(id==='koGen'||id==='genK')genKO();
+ if(id==='genG')genGroups();
+ if(id==='mkT'){const N=Math.min(32,Math.max(2,num($('#nbT').value,16)));for(let k=teams.length+1;k<=N;k++)await write('teams/t'+Date.now().toString(36)+k,'set',{name:'Équipe '+k,group:'',o:k});toast('Équipes créées')}
+ if(id==='draw'){if(!teams.length)return toast('Aucune équipe');if(!await ask('Tirer au sort les poules ? Les affectations actuelles seront remplacées.','Tirer au sort'))return;
+  const L=letters().slice(0,num(cfg.groups,4)),sh=[...teams].sort(()=>Math.random()-.5);for(let i=0;i<sh.length;i++)await write('teams/'+sh[i].id,'update',{group:L[i%L.length]});toast('Tirage effectué')}
+ if(id==='rstAll'&&await ask('Remettre TOUS les scores et chronos à zéro ?','Tout remettre à zéro'))for(const m of matches)await write('matches/'+m.id,'update',{st:'todo',el:0,t0:null,sh:0,sa:0,pen:'',doneAt:null});
+ if(id==='delAll'&&await ask('Supprimer TOUS les matchs (poules et phases finales) ?','Tout supprimer'))for(const m of [...matches])await write('matches/'+m.id,'del')});
+v.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='rField'){const m=mById(ui.sel);if(m)upd(m.id,{field:Number(t.value)});return}
+ if(d.rsel)return upd(d.rsel,{resp:t.value});
+ if(d.ko)return upd(d.ko,{[d.s]:t.value});
+ if(d.cfg){let val=t.value;if(t.type==='number'||t.tagName==='SELECT')val=num(val,DEF[d.cfg]);if(d.cfg==='name'&&!val.trim())val=DEF.name;return saveCfg({[d.cfg]:val})}
+ if(d.tn)return write('teams/'+d.tn,'update',{name:t.value.trim()||'Sans nom'});
+ if(d.tg)return write('teams/'+d.tg,'update',{group:t.value});
+ if(d.pn){const nm=t.value.trim(),p=players.find(x=>x.id===d.pn),tm=p&&team(p.team);if(tm&&tm.cap===p.id&&nm)write('teams/'+tm.id,'update',{name:'Équipe de '+nm});return write('players/'+d.pn,'update',{name:nm})}
+ if(d.pp)return write('players/'+d.pp,'update',{paid:t.checked});
+ if(d.pm)return write('players/'+d.pm,'update',{pay:t.value,...(t.value?{paid:true}:{})});
+ if(d.pd)return write('players/'+d.pd,'update',{diet:t.value});
+ if(t.id==='insU'){ui.unpaid=t.checked;render(true)}});
+v.addEventListener('input',e=>{if(e.target.id==='insQ'){ui.q=e.target.value;render(true)}});
+v.addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=f.dataset.add,inp=f.querySelector('input'),name=inp.value.trim();if(!name)return;
+ write('players/p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),'set',{name,team:id,paid:false,pay:'',diet:'',o:Date.now()});inp.value='';inp.focus()});
+
+/* ---------- data ---------- */
+function setSync(c,t){const s=$('#sync');s.className='sync '+c;s.innerHTML='<i></i>'+esc(t)}
+render(true);
+const timer=setTimeout(()=>{if(!got.matches)setSync('err','Données injoignables')},10000);
+const onErr=e=>{clearTimeout(timer);setSync('err',e&&e.code==='revoked'?'Accès retiré':'Synchro interrompue')};
+const seen=(k,s)=>{if(!s.metadata.fromCache)got[k]=true;if(got.cfg&&got.teams&&got.players&&got.matches){clearTimeout(timer);setSync('ok','Synchronisé')}render()};
+const list=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+(async()=>{
+ if(!window.supabase||SB_URL.includes('A_REMPLIR')||SB_KEY.includes('A_REMPLIR')){clearTimeout(timer);setSync('err','Base non configurée');return}
+ db=makeDb(SB_URL,SB_KEY);
+ db.doc('meta/config').onSnapshot(s=>{cfg={...DEF,...(s.exists?s.data():{})};seen('cfg',s)},onErr);
+ db.collection('teams').onSnapshot(s=>{teams=list(s).sort((a,b)=>num(a.o,0)-num(b.o,0)||String(a.name).localeCompare(b.name));seen('teams',s)},onErr);
+ db.collection('players').onSnapshot(s=>{players=list(s).sort((a,b)=>num(a.o,0)-num(b.o,0));seen('players',s)},onErr);
+ db.collection('matches').onSnapshot(s=>{matches=list(s).map(m=>({...m,sh:num(m.sh,0),sa:num(m.sa,0)}));seen('matches',s)},onErr)})();
+/* ---------- Supabase adapter: one table cv_docs(path, data) ---------- */
+function makeDb(url,key){
+ const sb=supabase.createClient(url,key),T='cv_docs',map=new Map(),subs=new Set(),errs=new Set();let ready=false;
+ const emit=()=>{for(const f of subs)f()};
+ const fail=e=>{const x={code:'unavailable',message:(e&&e.message)||String(e)};for(const f of errs)f&&f(x);return x};
+ async function pull(){const {data,error}=await sb.from(T).select('path,data');if(error){fail(error);return}
+  map.clear();for(const r of data)map.set(r.path,r.data||{});ready=true;setSync('ok','Synchronisé');emit()}
+ sb.channel('cv-docs').on('postgres_changes',{event:'*',schema:'public',table:T},p=>{
+  if(p.eventType==='DELETE'){if(p.old&&p.old.path)map.delete(p.old.path)}else if(p.new&&p.new.path)map.set(p.new.path,p.new.data||{});emit()}).subscribe();
+ pull();setInterval(pull,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+ const meta={get fromCache(){return!ready},hasPendingWrites:false};
+ const snap=p=>({id:p.split('/').pop(),exists:map.has(p),data:()=>map.get(p),metadata:meta});
+ const chk=r=>{if(r.error)throw fail(r.error)};
+ return{
+  doc:path=>({path,
+   async set(d){map.set(path,d);emit();chk(await sb.from(T).upsert({path,data:d}))},
+   async update(d){const cur=map.get(path);if(!cur)throw{code:'invalid_argument',message:'document absent'};map.set(path,{...cur,...d});emit();chk(await sb.rpc('cv_merge',{p:path,patch:d}))},
+   async delete(){map.delete(path);emit();chk(await sb.from(T).delete().eq('path',path))},
+   onSnapshot(next,err){const f=()=>{if(ready)next(snap(path))};subs.add(f);errs.add(err);f();return()=>{subs.delete(f);errs.delete(err)}}}),
+  collection:path=>({path,onSnapshot(next,err){const n=path.split('/').length+1;
+   const f=()=>{if(!ready)return;const docs=[...map.keys()].filter(k=>k.startsWith(path+'/')&&k.split('/').length===n).sort().map(snap);next({docs,size:docs.length,empty:!docs.length,metadata:meta})};
+   subs.add(f);errs.add(err);f();return()=>{subs.delete(f);errs.delete(err)}}})}}
+}
+</script>
+</body>
+</html>
