@@ -161,6 +161,13 @@ body.locked main,body.locked .top{visibility:hidden}
 .drop{display:grid;place-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;cursor:pointer;min-height:80px}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 .drop:focus-within{outline:3px solid var(--card)}
+.mvpbox{position:relative}
+.mvpbox .lst{filter:blur(9px);user-select:none;pointer-events:none;transition:filter .3s}
+.mvpbox.show .lst{filter:none;pointer-events:auto}
+.mvpbox .rev{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);z-index:2;white-space:nowrap}
+.mvpbox.show .rev{position:static;transform:none;margin-top:10px}
+.mvpv{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.mvpv label{display:grid;gap:4px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink)}
@@ -344,9 +351,14 @@ function playersHTML(m){let h='',seed=0;for(const s of ['h','a']){const c=tcolor
  return h+'<span class="ball"></span>'}
 function boardMatch(f){const ms=sorted().filter(m=>num(m.field,1)===f);
  return ms.find(m=>m.st==='live')||ms.find(m=>m.st==='pause')||ms.find(m=>m.st==='todo')||[...ms].reverse().find(m=>m.st==='done')||null}
+function mvpRank(){const c={};for(const m of matches)for(const k of ['mvp1','mvp2'])if(m[k])c[m[k]]=(c[m[k]]||0)+1;
+ return Object.entries(c).map(([id,v])=>{const p=players.find(x=>x.id===id);return{id,v,name:p?p.name:'Joueur supprimé',team:p&&team(p.team)?team(p.team).name:''}}).sort((a,b)=>b.v-a.v||a.name.localeCompare(b.name))}
+function mvpSelect(m,k,lab){const opts=['h','a'].map(s=>{const t=team(sideId(m,s));if(!t)return '';const ps=players.filter(p=>p.team===t.id);
+  return '<optgroup label="'+esc(t.name)+'">'+ps.map(p=>'<option value="'+esc(p.id)+'"'+(m[k]===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup>'}).join('');
+ return '<label>'+esc(lab)+'<select data-mvp="'+k+'"><option value="">— Choisir le joueur —</option>'+opts+'</select></label>'}
 function renderLive(v){
  const F=Math.max(1,num(cfg.fields,3));
- if(!v.querySelector('.livewrap')){v.innerHTML='<div class="livewrap"><div class="livehead"><div><h1 id="lvT"></h1><div class="prog"><b id="lvP"></b></div><div class="small" id="lvS" style="opacity:.75;margin-top:4px"></div></div><div class="now" id="lvNow"></div></div><div class="pitches" id="lvB"></div><div class="lower"><section><h3>Prochains matchs</h3><div id="lvN"></div></section><section><h3>Derniers résultats</h3><div id="lvR"></div></section><section><h3>Classements</h3><div class="mini" id="lvG"></div></section></div></div>'}
+ if(!v.querySelector('.livewrap')){v.innerHTML='<div class="livewrap"><div class="livehead"><div><h1 id="lvT"></h1><div class="prog"><b id="lvP"></b></div><div class="small" id="lvS" style="opacity:.75;margin-top:4px"></div></div><div class="now" id="lvNow"></div></div><div class="pitches" id="lvB"></div><div class="lower"><section><h3>Prochains matchs</h3><div id="lvN"></div></section><section><h3>Derniers résultats</h3><div id="lvR"></div></section><section><h3>Classements</h3><div class="mini" id="lvG"></div></section><section class="mvpbox" id="lvMb"><h3>Classement MVP</h3><div class="lst" id="lvM"></div><button class="btn yel rev" id="mvpT">Afficher le classement</button></section></div></div>'}
  $('#lvT').textContent=cfg.name||'Copa Verde';
  const done=matches.filter(m=>m.st==='done').length;$('#lvP').style.width=(matches.length?done/matches.length*100:0)+'%';
  $('#lvS').textContent=matches.length?done+' / '+matches.length+' matchs joués':'Calendrier pas encore généré';
@@ -372,6 +384,8 @@ function renderLive(v){
  const rs=matches.filter(m=>m.st==='done').sort((a,b)=>num(b.doneAt,0)-num(a.doneAt,0)).slice(0,6);
  $('#lvR').innerHTML=rs.length?rs.map(m=>'<div class="li"><span class="small" style="opacity:.7">'+esc(mLabel(m))+'</span><span>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</span><span class="t">'+m.sh+'–'+m.sa+(m.pen?'*':'')+'</span></div>').join(''):'<p class="small" style="opacity:.7">Pas encore de résultat</p>';
  const L=letters().slice(0,num(cfg.groups,4));
+ const mv=mvpRank(),box=$('#lvMb');box.classList.toggle('show',!!ui.mvp);$('#mvpT').textContent=ui.mvp?'Masquer':'Afficher le classement';
+ $('#lvM').innerHTML=mv.length?mv.slice(0,8).map((r,i)=>'<div class="li"><span class="t">'+(i+1)+'</span><span>'+esc(r.name)+'<br><span class="small" style="opacity:.7">'+esc(r.team)+'</span></span><span class="t">'+r.v+' vote'+(r.v>1?'s':'')+'</span></div>').join(''):'<p class="small" style="opacity:.7;min-height:60px">Pas encore de vote</p>';
  $('#lvG').innerHTML=L.map(g=>'<div><b>Poule '+esc(g)+'</b>'+table(g).map((r,i)=>'<p><span>'+(i+1)+'. '+esc(r.name)+'</span><span>'+r.pts+'</span></p>').join('')+'</div>').join('')}
 function mItem(m){const pl=m.st==='live'?'<span class="pill live">Live</span>':m.st==='pause'?'<span class="pill pause">Pause</span>':m.st==='done'?'<span class="sc2">'+m.sh+'–'+m.sa+'</span>':'<span class="pill">À venir</span>';
  return '<button class="mi" data-sel="'+esc(m.id)+'" aria-current="'+(ui.sel===m.id)+'"><span class="t">'+esc(mTime(m))+'<small>Terrain '+num(m.field,1)+'</small></span><span class="w">'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'<small>'+esc(mLabel(m))+(m.resp?' · '+esc(m.resp):'')+'</small></span>'+pl+'</button>'}
@@ -385,6 +399,7 @@ function renderRemote(v){
  +'<div class="bigclock'+(c.over?' over':'')+'" data-clock="'+esc(m.id)+'" data-big>'+c.t+'</div><div class="meta">'+(m.st==='done'?'Match terminé':m.st==='todo'?'Durée '+durMin(m)+' min':'Temps restant')+'</div>'
  +'<div class="acts">'+acts+(m.st!=='todo'?'<button class="btn" data-a="reset">Réinitialiser</button>':'')+'</div>'
  +(ko&&tie&&m.st!=='todo'?'<p style="margin:14px 0 6px">Égalité : vainqueur aux tirs au but</p><div class="chips">'+['h','a'].map(s=>'<button class="chip" data-pen="'+s+'" aria-pressed="'+(m.pen===s)+'">'+esc(sideName(m,s))+'</button>').join('')+'</div>':'')
+ +(m.st==='done'?'<p style="margin:14px 0 6px"><b>MVP du match</b> : vote de chaque capitaine parmi les joueurs des deux équipes</p><div class="mvpv">'+mvpSelect(m,'mvp1','Vote du capitaine de '+sideName(m,'h'))+mvpSelect(m,'mvp2','Vote du capitaine de '+sideName(m,'a'))+'</div>':'')
  +'<p style="margin:14px 0 6px">Responsable du match</p><div class="chips">'+STAFF.map(p=>'<button class="chip" data-resp="'+p+'" aria-pressed="'+(m.resp===p)+'">'+p+'</button>').join('')+'</div></section>';
  const S=sorted(),live=S.filter(x=>x.st==='live'||x.st==='pause'),todo=S.filter(x=>x.st==='todo'),dn=S.filter(x=>x.st==='done').reverse();
  v.innerHTML+=(live.length?'<h3 style="margin:8px 0">En cours</h3><div class="mlist">'+live.map(mItem).join('')+'</div>':'')
@@ -483,7 +498,7 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
   if(d.a==='resume')upd(m.id,{st:'live',t0:now});
   if(d.a==='end'){if(isKO(m)&&m.sh===m.sa)toast('Égalité : choisissez le vainqueur aux tirs au but');upd(m.id,{st:'done',el:elapsed(m),t0:null,doneAt:now})}
   if(d.a==='reopen')upd(m.id,{st:'pause'});
-  if(d.a==='reset'&&await ask('Remettre ce match à zéro (score et chrono) ?','Réinitialiser'))upd(m.id,{st:'todo',el:0,t0:null,sh:0,sa:0,pen:'',doneAt:null});
+  if(d.a==='reset'&&await ask('Remettre ce match à zéro (score et chrono) ?','Réinitialiser'))upd(m.id,{st:'todo',el:0,t0:null,sh:0,sa:0,pen:'',doneAt:null,mvp1:'',mvp2:''});
   return}
  if(b.matches('[data-f]')&&route==='programme'){ui.resp=d.f;saveUi();render(true);return}
  if(d.cap){const p=players.find(x=>x.id===d.cap),t=p&&team(p.team);if(!t)return;
@@ -493,6 +508,7 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
  const id=b.id;
  if(id==='impOpen'){openImp();return}
  if(id==='addT'){const k=teams.length+1;write('teams/t'+Date.now().toString(36),'set',{name:'Équipe '+k,group:'',o:k})}
+ if(id==='mvpT'){ui.mvp=!ui.mvp;clearTimeout(ui.mvpT);if(ui.mvp)ui.mvpT=setTimeout(()=>{ui.mvp=false;render(true)},45000);render(true);return}
  if(id==='koEdit'){ui.edit=!ui.edit;render(true)}
  if(id==='koGen'||id==='genK')genKO();
  if(id==='genG')genGroups();
@@ -505,6 +521,7 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
 v.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='rField'){const m=mById(ui.sel);if(m)upd(m.id,{field:Number(t.value)});return}
  if(d.rsel)return upd(d.rsel,{resp:t.value});
+ if(d.mvp){const m=mById(ui.sel);if(m)upd(m.id,{[d.mvp]:t.value});return}
  if(d.ko)return upd(d.ko,{[d.s]:t.value});
  if(d.cfg){let val=t.value;if(t.type==='number'||t.tagName==='SELECT')val=num(val,DEF[d.cfg]);if(d.cfg==='name'&&!val.trim())val=DEF.name;return saveCfg({[d.cfg]:val})}
  if(d.tn)return write('teams/'+d.tn,'update',{name:t.value.trim()||'Sans nom'});
