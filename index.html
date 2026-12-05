@@ -168,6 +168,7 @@ body.locked main,body.locked .top{visibility:hidden}
 .mvpbox.show .rev{position:static;transform:none;margin-top:10px}
 .mvpv{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .mvpv label{display:grid;gap:4px;font-size:14px}
+.swapsel td{background:color-mix(in srgb,var(--card) 35%,transparent)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 18px;border-radius:12px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,92vw);background:var(--panel);color:var(--ink)}
@@ -206,7 +207,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <label style="display:grid;gap:4px;font-size:14px;font-weight:600;margin-top:12px">Joueurs (un par ligne)<textarea id="iPl"></textarea></label>
 <p class="small muted" id="iInfo" style="margin:6px 0"></p>
 <div class="row" style="justify-content:flex-end"><button class="btn" data-imp="back">Retour</button><button class="btn pri" data-imp="save">Enregistrer l’équipe</button></div></div></dialog>
-<dialog id="dlg"><p id="dlgMsg" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Annuler</button><button class="btn warn" id="dlgOk">Confirmer</button></div></dialog>
+<dialog id="dlg"><p id="dlgMsg" style="margin-top:0;white-space:pre-line"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Annuler</button><button class="btn warn" id="dlgOk">Confirmer</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script>
 /* ==== À CONFIGURER : Supabase > Project Settings > API ==== */
@@ -413,12 +414,21 @@ function renderRemote(v){
  +'<h3 style="margin:18px 0 8px">À venir</h3><div class="mlist">'+(todo.length?todo.map(mItem).join(''):'<p class="muted">Tous les matchs ont été joués.</p>')+'</div>'
  +(dn.length?'<details style="margin-top:18px"><summary class="cond" style="font-size:22px;font-weight:700;cursor:pointer;min-height:44px">Terminés ('+dn.length+')</summary><div class="mlist" style="margin-top:8px">'+dn.map(mItem).join('')+'</div></details>':'')}
 function respSelect(m){return '<select data-rsel="'+esc(m.id)+'" aria-label="Responsable"><option value="">—</option>'+STAFF.map(p=>'<option'+(m.resp===p?' selected':'')+'>'+p+'</option>').join('')+'</select>'}
+async function swapMatches(a,b){
+ const sa=num(a.slot,0),sb=num(b.slot,0),fa=num(a.field,1),fb=num(b.field,1);
+ const clash=(m,slot)=>{const tm=[sideId(m,'h'),sideId(m,'a')].filter(Boolean);return matches.filter(x=>x.id!==a.id&&x.id!==b.id&&num(x.slot,0)===slot).flatMap(x=>[sideId(x,'h'),sideId(x,'a')]).filter(t=>tm.includes(t)).map(t=>team(t)?.name)};
+ const c=[...new Set([...clash(a,sb),...clash(b,sa)])];
+ const desc=m=>sideName(m,'h')+' – '+sideName(m,'a');
+ const msg='Échanger « '+desc(a)+' » ('+mTime(a)+', T'+fa+') et « '+desc(b)+' » ('+mTime(b)+', T'+fb+') ?'+(c.length?'\n\n⚠ Attention : '+c.join(', ')+' jouerai'+(c.length>1?'ent':'t')+' deux matchs en même temps.':'');
+ if(!await ask(msg,c.length?'Échanger quand même':'Échanger'))return;
+ await write('matches/'+a.id,'update',{slot:sb,field:fb});await write('matches/'+b.id,'update',{slot:sa,field:fa});toast('Matchs échangés')}
 function renderProg(v){
  const S=sorted().filter(m=>!ui.resp||m.resp===ui.resp);
  const counts=STAFF.map(p=>p+' ('+matches.filter(m=>m.resp===p).length+')');
  v.innerHTML='<div class="head"><div><h2>Programme</h2><p>'+matches.length+' matchs · '+matches.filter(m=>!m.resp).length+' sans responsable</p></div><div class="chips"><button class="chip" data-f="" aria-pressed="'+(!ui.resp)+'">Tous</button>'+STAFF.map((p,i)=>'<button class="chip" data-f="'+p+'" aria-pressed="'+(ui.resp===p)+'">'+esc(counts[i])+'</button>').join('')+'</div></div>'
- +(S.length?'<div class="panel"><table class="stack"><thead><tr><th>Heure</th><th>Terrain</th><th>Phase</th><th>Match</th><th class="n">Score</th><th>Statut</th><th>Responsable</th></tr></thead><tbody>'
- +S.map(m=>'<tr><td class="n" style="text-align:left"><b>'+esc(mTime(m))+'</b></td><td>'+num(m.field,1)+'</td><td>'+esc(mLabel(m))+'</td><td>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</td><td class="n">'+(m.st==='todo'?'':m.sh+'–'+m.sa)+'</td><td><span class="pill '+(m.st==='todo'?'':m.st)+'">'+({todo:'À venir',live:'En direct',pause:'Pause',done:'Terminé'}[m.st]||'')+'</span></td><td style="min-width:130px">'+respSelect(m)+'</td></tr>').join('')
+ +(ui.swap&&mById(ui.swap)?'<p class="panel" style="background:var(--card);color:#1a1a00;border:0;font-weight:600">Échange en cours : '+esc(sideName(mById(ui.swap),'h'))+' – '+esc(sideName(mById(ui.swap),'a'))+' ('+esc(mTime(mById(ui.swap)))+', terrain '+num(mById(ui.swap).field,1)+'). Touchez « Échanger ici » sur l’autre match.</p>':'')
+ +(S.length?'<div class="panel"><table class="stack"><thead><tr><th>Heure</th><th>Terrain</th><th>Phase</th><th>Match</th><th class="n">Score</th><th>Statut</th><th>Responsable</th><th>Horaire</th></tr></thead><tbody>'
+ +S.map(m=>'<tr'+(ui.swap===m.id?' class="swapsel"':'')+'><td class="n" style="text-align:left"><b>'+esc(mTime(m))+'</b></td><td>'+num(m.field,1)+'</td><td>'+esc(mLabel(m))+'</td><td>'+esc(sideName(m,'h'))+' – '+esc(sideName(m,'a'))+'</td><td class="n">'+(m.st==='todo'?'':m.sh+'–'+m.sa)+'</td><td><span class="pill '+(m.st==='todo'?'':m.st)+'">'+({todo:'À venir',live:'En direct',pause:'Pause',done:'Terminé'}[m.st]||'')+'</span></td><td style="min-width:130px">'+respSelect(m)+'</td><td>'+(m.st==='live'||m.st==='pause'?'':'<button class="btn" data-swap="'+esc(m.id)+'" style="min-height:40px;padding:6px 12px">'+(ui.swap===m.id?'Annuler':ui.swap?'Échanger ici':'⇅ Échanger')+'</button>')+'</td></tr>').join('')
  +'</tbody></table></div>':'<div class="empty">'+(matches.length?'Aucun match pour ce responsable.':'Le calendrier n’est pas encore généré (Réglages).')+'</div>')}
 function renderGroups(v){
  const L=letters().slice(0,num(cfg.groups,4)),Q=qualCount(),perQ=L.length?Math.floor(Q/L.length):0;
@@ -508,6 +518,9 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
   if(d.a==='reopen')upd(m.id,{st:'pause'});
   if(d.a==='reset'&&await ask('Remettre ce match à zéro (score et chrono) ?','Réinitialiser'))upd(m.id,{st:'todo',el:0,t0:null,sh:0,sa:0,pen:'',doneAt:null,mvp1:'',mvp2:''});
   return}
+ if(d.swap){const a=mById(ui.swap),bm=mById(d.swap);
+  if(!a||a.id===bm.id){ui.swap=a?null:d.swap;render(true);if(!a)toast('Choisissez maintenant le match avec lequel échanger');return}
+  ui.swap=null;await swapMatches(a,bm);render(true);return}
  if(b.matches('[data-f]')&&route==='programme'){ui.resp=d.f;saveUi();render(true);return}
  if(d.cap){const p=players.find(x=>x.id===d.cap),t=p&&team(p.team);if(!t)return;
   if(t.cap===p.id)write('teams/'+t.id,'update',{cap:''});else{if(!p.name){toast('Donnez d’abord un nom au joueur');return}write('teams/'+t.id,'update',{cap:p.id,name:'Équipe de '+p.name});toast('Nouvelle équipe : Équipe de '+p.name)}return}
