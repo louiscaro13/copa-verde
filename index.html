@@ -349,8 +349,14 @@ function playersHTML(m){let h='',seed=0;for(const s of ['h','a']){const c=tcolor
  POS.forEach(([x,y],i)=>{seed++;const X=s==='h'?x:100-x,Y=s==='h'?y:100-y;const dx=(((seed*37)%17)-8)*2.2,dy=(((seed*53)%19)-9)*1.6;
   h+='<span class="pl" style="--c:'+esc(c)+';left:'+X+'%;top:'+Y+'%;--dx:'+dx+'px;--dy:'+dy+'px;--d:'+(1.6+(seed%5)*.45)+'s;--dl:-'+(seed%7)*.4+'s"></span>'})}
  return h+'<span class="ball"></span>'}
+const busyTeams=()=>new Set(matches.filter(m=>m.st==='live'||m.st==='pause').flatMap(m=>[sideId(m,'h'),sideId(m,'a')]).filter(Boolean));
+/* Un terrain affiche : le match en cours ; sinon le prochain match seulement s'il est du créneau actuel et que ses équipes ne jouent pas ailleurs ; sinon le dernier résultat (ou terrain libre). */
 function boardMatch(f){const ms=sorted().filter(m=>num(m.field,1)===f);
- return ms.find(m=>m.st==='live')||ms.find(m=>m.st==='pause')||ms.find(m=>m.st==='todo')||[...ms].reverse().find(m=>m.st==='done')||null}
+ const act=ms.find(m=>m.st==='live')||ms.find(m=>m.st==='pause');if(act)return act;
+ const open=matches.filter(m=>m.st!=='done'),cur=open.length?Math.min(...open.map(m=>num(m.slot,0))):0,busy=busyTeams();
+ const nx=ms.find(m=>m.st==='todo');
+ if(nx&&num(nx.slot,0)<=cur&&!busy.has(sideId(nx,'h'))&&!busy.has(sideId(nx,'a')))return nx;
+ return [...ms].reverse().find(m=>m.st==='done')||null}
 function mvpRank(){const c={};for(const m of matches)for(const k of ['mvp1','mvp2'])if(m[k])c[m[k]]=(c[m[k]]||0)+1;
  return Object.entries(c).map(([id,v])=>{const p=players.find(x=>x.id===id);return{id,v,name:p?p.name:'Joueur supprimé',team:p&&team(p.team)?team(p.team).name:''}}).sort((a,b)=>b.v-a.v||a.name.localeCompare(b.name))}
 function mvpSelect(m,k,lab){const opts=['h','a'].map(s=>{const t=team(sideId(m,s));if(!t)return '';const ps=players.filter(p=>p.team===t.id);
@@ -366,7 +372,8 @@ function renderLive(v){
  while(B.children.length>F)B.lastChild.remove();
  while(B.children.length<F){const a=document.createElement('article');a.className='board';B.appendChild(a)}
  for(let f=1;f<=F;f++){const el=B.children[f-1],m=boardMatch(f);
-  if(!m){if(el.dataset.key!=='none'){el.dataset.key='none';el.className='board idle';el.innerHTML='<header><b>Terrain '+f+'</b><span class="pill">Libre</span></header><div class="field">'+pitchSVG()+'</div><div class="meta" style="margin-top:8px">Aucun match prévu</div>'}continue}
+  if(!m){const nx=sorted().find(x=>num(x.field,1)===f&&x.st==='todo'),k='none|'+(nx?nx.id+sideName(nx,'h')+sideName(nx,'a')+mTime(nx):'');
+   if(el.dataset.key!==k){el.dataset.key=k;el.className='board idle';el.innerHTML='<header><b>Terrain '+f+'</b><span class="pill">Libre</span></header><div class="field">'+pitchSVG()+'</div><div class="meta" style="margin-top:8px">'+(nx?'Prochain match à '+esc(mTime(nx))+' : '+esc(sideName(nx,'h'))+' – '+esc(sideName(nx,'a')):'Aucun match prévu')+'</div>'}continue}
   const hn=sideName(m,'h'),an=sideName(m,'a'),key=[m.id,m.st,hn,an,m.resp,tcolor(team(sideId(m,'h'))),tcolor(team(sideId(m,'a')))].join('|');
   const score=m.sh+'-'+m.sa;
   if(el.dataset.key!==key){el.dataset.key=key;el.dataset.score=score;
@@ -493,7 +500,8 @@ v.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)re
  if(d.resp&&m){upd(m.id,{resp:m.resp===d.resp?'':d.resp});return}
  if(d.pen&&m){upd(m.id,{pen:m.pen===d.pen?'':d.pen});return}
  if(d.a&&m){const now=Date.now();
-  if(d.a==='start'){const busy=matches.find(x=>x.id!==m.id&&x.st==='live'&&num(x.field,1)===num(m.field,1));if(busy&&!await ask('Un match est déjà en cours sur ce terrain. Lancer quand même ?','Lancer'))return;upd(m.id,{st:'live',t0:now})}
+  if(d.a==='start'){const busy=matches.find(x=>x.id!==m.id&&x.st==='live'&&num(x.field,1)===num(m.field,1));if(busy&&!await ask('Un match est déjà en cours sur ce terrain. Lancer quand même ?','Lancer'))return;
+   const bt=busyTeams(),cl=[sideId(m,'h'),sideId(m,'a')].filter(x=>bt.has(x)).map(x=>team(x)?.name);if(cl.length&&!await ask(cl.join(' et ')+' joue déjà un match en cours. Lancer quand même ?','Lancer'))return;upd(m.id,{st:'live',t0:now})}
   if(d.a==='pause')upd(m.id,{st:'pause',el:elapsed(m),t0:null});
   if(d.a==='resume')upd(m.id,{st:'live',t0:now});
   if(d.a==='end'){if(isKO(m)&&m.sh===m.sa)toast('Égalité : choisissez le vainqueur aux tirs au but');upd(m.id,{st:'done',el:elapsed(m),t0:null,doneAt:now})}
